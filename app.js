@@ -1,0 +1,807 @@
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(() => {
+        console.log('ServiceWorker registration successful');
+      })
+      .catch((err) => {
+        console.log('ServiceWorker registration failed: ', err);
+      });
+  });
+}
+
+// PWA Install Prompt Handling
+let deferredPrompt;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.style.display = 'block';
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  const promptEvent = deferredPrompt;
+  deferredPrompt = null;
+  installBtn.style.display = 'none';
+  await promptEvent.prompt();
+  await promptEvent.userChoice;
+});
+
+// ==========================================
+// 1. CALCULATOR LOGIC & LOCAL STORAGE
+// ==========================================
+const STORAGE_KEYS = [
+  'pick',
+  'panno',
+  'length',
+  'warpDenier',
+  'warpTar',
+  'warpCostInput',
+  'jobRate',
+  'fixedCost',
+  'sellRate'
+];
+
+for (let i = 1; i <= 8; i++) {
+  STORAGE_KEYS.push(`feeder${i}Denier`, `feeder${i}Rate`, `pick${i}`);
+}
+
+let latestCalculation = null;
+
+function getStoredValue(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (err) {
+    return null;
+  }
+}
+
+function setStoredValue(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (err) {
+    // The app remains usable when browser storage is unavailable.
+  }
+}
+
+function saveInputs() {
+  STORAGE_KEYS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) setStoredValue(id, el.value);
+  });
+}
+
+function loadInputs() {
+  STORAGE_KEYS.forEach((id) => {
+    const savedValue = getStoredValue(id);
+    if (savedValue !== null) {
+      const el = document.getElementById(id);
+      if (el) el.value = savedValue;
+    }
+  });
+}
+
+function update() {
+  saveInputs();
+
+  const pick = parseFloat(document.getElementById('pick').value) || 0;
+  const panno = parseFloat(document.getElementById('panno').value) || 50;
+  const length = parseFloat(document.getElementById('length').value) || 0;
+
+  const isValid = pick >= 1 && length >= 1 && panno >= 1;
+
+  for (let i = 1; i <= 8; i++) {
+    document.getElementById(`pick${i}`).disabled = !isValid;
+  }
+  document.getElementById('sellRate').disabled = !isValid;
+  document.getElementById('openSaveBoxBtn').disabled = !isValid;
+
+  if (!isValid) {
+    document.getElementById('saveDesignBox').style.display = 'none';
+    latestCalculation = null;
+    clearResults();
+    return;
+  }
+
+  // Fabric Cut Calculations
+  const cutInches = length / pick;
+  const cutMeters = cutInches / 39.37;
+  document.getElementById('cutOutput').textContent =
+    `Fabric Cut: ${cutMeters.toFixed(2)} meters (${cutInches.toFixed(2)} inches)`;
+
+  // Warp Cost Calculations
+  const warpDenier = parseFloat(document.getElementById('warpDenier').value) || 50;
+  const warpTar = parseFloat(document.getElementById('warpTar').value) || 28400;
+  const warpRate = parseFloat(document.getElementById('warpCostInput').value) || 315;
+
+  let warpCost = (warpTar * warpDenier * cutMeters) / 9000000 * warpRate;
+  if (panno <= 100) {
+    warpCost = warpCost / 3;
+  }
+  document.getElementById('warpCost').textContent = `Warp Cost: ₹${warpCost.toFixed(2)}`;
+
+  // Feeder Calculations (Feeders 1 to 8)
+  const fixedCost = parseFloat(document.getElementById('fixedCost').value) || 0;
+  const jobRate = parseFloat(document.getElementById('jobRate').value) || 0;
+
+  let totalYarnCost = 0;
+  let totalPick = 0;
+  let totalCards = 0;
+  const feedersData = [];
+
+  for (let i = 1; i <= 8; i++) {
+    const feederPick = parseFloat(document.getElementById(`pick${i}`).value) || 0;
+    const feederDenier = parseFloat(document.getElementById(`feeder${i}Denier`).value) || 0;
+    const feederRate = parseFloat(document.getElementById(`feeder${i}Rate`).value) || 0;
+
+    const cards = Math.round(feederPick * cutInches);
+    const weight = (feederPick * panno * feederDenier * cutMeters) / 9000000;
+    const yarnCost = weight * feederRate;
+
+    document.getElementById(`cards${i}`).textContent = cards;
+    document.getElementById(`weight${i}`).textContent = weight.toFixed(2);
+    document.getElementById(`yarn${i}`).textContent = `₹${yarnCost.toFixed(2)}`;
+
+    totalYarnCost += yarnCost;
+    totalPick += feederPick;
+    totalCards += cards;
+
+    feedersData.push({
+      feeder: i,
+      pick: feederPick,
+      denier: feederDenier,
+      rate: feederRate,
+      cards: cards,
+      weight: Number(weight.toFixed(2)),
+      cost: Number(yarnCost.toFixed(2))
+    });
+  }
+
+  document.getElementById('totalCardsResult').textContent = `Total Cards: ${totalCards}`;
+  document.getElementById('avgPickResult').textContent = `Average Pick: ${totalPick.toFixed(2)}`;
+
+  // Total Cost & Sell Job Calculations
+  const pannoMultiplier = panno > 100 ? 3 : 1;
+  const totalCost =
+    totalYarnCost + fixedCost + (totalPick * jobRate * cutMeters * pannoMultiplier) + warpCost;
+
+  const totalCostEl = document.getElementById('totalCostResult');
+  const nextTotalText = `Total Cost: ₹${totalCost.toFixed(2)}`;
+  if (totalCostEl.textContent !== nextTotalText) {
+    totalCostEl.textContent = nextTotalText;
+    totalCostEl.classList.remove('updated');
+    void totalCostEl.offsetWidth;
+    totalCostEl.classList.add('updated');
+  }
+
+  const sellRate = parseFloat(document.getElementById('sellRate').value);
+  const denominator = totalPick * cutMeters * pannoMultiplier;
+  let sellJobValue = null;
+
+  if (!isNaN(sellRate) && sellRate > 0 && denominator > 0) {
+    sellJobValue = (sellRate - (totalYarnCost + fixedCost + warpCost)) / denominator;
+    document.getElementById('sellJobResult').textContent = `Sell Job: ₹${sellJobValue.toFixed(4)}`;
+  } else {
+    document.getElementById('sellJobResult').textContent = 'Sell Job: —';
+  }
+
+  // Keep snapshot of all inputs & results ready for saving
+  latestCalculation = {
+    pick,
+    panno,
+    length,
+    warpDenier,
+    warpTar,
+    warpRate,
+    jobRate,
+    fixedCost,
+    sellRate: !isNaN(sellRate) && sellRate > 0 ? sellRate : '',
+    cutInches: Number(cutInches.toFixed(2)),
+    cutMeters: Number(cutMeters.toFixed(2)),
+    warpCost: Number(warpCost.toFixed(2)),
+    totalYarnCost: Number(totalYarnCost.toFixed(2)),
+    totalCards,
+    avgPick: Number(totalPick.toFixed(2)),
+    totalCost: Number(totalCost.toFixed(2)),
+    sellJob: sellJobValue !== null ? Number(sellJobValue.toFixed(4)) : null,
+    feeders: feedersData
+  };
+}
+
+function clearResults() {
+  document.getElementById('cutOutput').textContent = 'Fabric Cut: —';
+  document.getElementById('warpCost').textContent = 'Warp Cost: —';
+  document.getElementById('totalCardsResult').textContent = 'Total Cards: —';
+  document.getElementById('avgPickResult').textContent = 'Average Pick: —';
+  document.getElementById('totalCostResult').textContent = 'Total Cost: —';
+  document.getElementById('sellJobResult').textContent = 'Sell Job: —';
+
+  for (let i = 1; i <= 8; i++) {
+    document.getElementById(`cards${i}`).textContent = '—';
+    document.getElementById(`weight${i}`).textContent = '—';
+    document.getElementById(`yarn${i}`).textContent = '—';
+  }
+}
+
+// ==========================================
+// 2. INDEXEDDB STORAGE FOR SAVED DESIGNS
+// ==========================================
+const DB_NAME = 'JacquardDesignsDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'designs';
+
+function openDesignsDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function addDesignToDB(record) {
+  const db = await openDesignsDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function getAllDesignsFromDB() {
+  const db = await openDesignsDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function deleteDesignFromDB(id) {
+  const db = await openDesignsDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function deleteDesignsFromDB(ids) {
+  const db = await openDesignsDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    ids.forEach((id) => store.delete(id));
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error('Delete was cancelled.')); };
+  });
+}
+
+// Compress uploaded image so dozens of designs store smoothly offline
+function compressImage(file, maxWidth = 800, quality = 0.75) {
+  return new Promise((resolve) => {
+    if (!file) {
+      resolve(null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch (err) {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = e.target.result;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
+// ==========================================
+// 3. TAB SWITCHING, SAVING, SEARCH & FILTER
+// ==========================================
+let currentCompressedPhoto = null;
+let allSavedDesignsCache = [];
+const selectedDesignIds = new Set();
+
+function switchTab(tabName) {
+  const calcPage = document.getElementById('calculatorPage');
+  const savedPage = document.getElementById('savedDesignsPage');
+  const tabCalc = document.getElementById('tabCalc');
+  const tabSaved = document.getElementById('tabSaved');
+
+  if (tabName === 'saved') {
+    calcPage.style.display = 'none';
+    savedPage.style.display = 'block';
+    savedPage.classList.remove('page-animate');
+    void savedPage.offsetWidth;
+    savedPage.classList.add('page-animate');
+    tabCalc.classList.remove('active');
+    tabSaved.classList.add('active');
+    setStoredValue('activeTab', 'saved');
+    refreshSavedDesigns();
+  } else {
+    calcPage.style.display = 'block';
+    calcPage.classList.remove('page-animate');
+    void calcPage.offsetWidth;
+    calcPage.classList.add('page-animate');
+    savedPage.style.display = 'none';
+    tabCalc.classList.add('active');
+    tabSaved.classList.remove('active');
+    setStoredValue('activeTab', 'calc');
+  }
+}
+
+document.getElementById('designPhotoInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  const preview = document.getElementById('designPhotoPreview');
+  const statusMsg = document.getElementById('saveStatusMsg');
+  if (!file) {
+    currentCompressedPhoto = null;
+    preview.style.display = 'none';
+    return;
+  }
+  if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) {
+    currentCompressedPhoto = null;
+    e.target.value = '';
+    preview.removeAttribute('src');
+    preview.style.display = 'none';
+    statusMsg.style.color = '#333';
+    statusMsg.textContent = 'Choose an image smaller than 10 MB.';
+    return;
+  }
+  statusMsg.textContent = '';
+  currentCompressedPhoto = await compressImage(file);
+  if (currentCompressedPhoto) {
+    preview.src = currentCompressedPhoto;
+    preview.style.display = 'block';
+  } else {
+    preview.removeAttribute('src');
+    preview.style.display = 'none';
+    statusMsg.style.color = '#333';
+    statusMsg.textContent = 'Could not read that photo. Try another image.';
+  }
+});
+
+function getNameDistance(a, b) {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1]
+        ? dp[i - 1][j - 1]
+        : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+document.getElementById('designNameInput').addEventListener('input', (e) => {
+  const raw = e.target.value.trim();
+  const hintBox = document.getElementById('similarDesignsHint');
+
+  if (!raw) {
+    hintBox.style.display = 'none';
+    hintBox.innerHTML = '';
+    return;
+  }
+
+  const query = raw.toLowerCase();
+  const normQuery = query.replace(/[\s\-_]+/g, '');
+
+  const matches = allSavedDesignsCache.filter((d) => {
+    const name = d.designName.trim().toLowerCase();
+    const normName = name.replace(/[\s\-_]+/g, '');
+    if (name.includes(query) || normName.includes(normQuery)) return true;
+    if (normQuery.length >= 4 && Math.abs(normName.length - normQuery.length) <= 2) {
+      return getNameDistance(normName, normQuery) <= 2;
+    }
+    return false;
+  }).slice(0, 5);
+
+  if (matches.length === 0) {
+    hintBox.style.display = 'none';
+    hintBox.innerHTML = '';
+    return;
+  }
+
+  hintBox.innerHTML = '<strong>Already saved:</strong> ';
+  matches.forEach((m) => {
+    const chip = document.createElement('span');
+    chip.textContent = m.designName;
+  chip.style.cssText = 'display:inline-block; background:#f5f5f5; border:1px solid #ccc; color:#333; padding:2px 6px; border-radius:4px; margin:2px 4px 2px 0; cursor:pointer;';
+    chip.addEventListener('click', () => {
+      e.target.value = m.designName;
+      e.target.dispatchEvent(new Event('input'));
+    });
+    hintBox.appendChild(chip);
+  });
+  hintBox.style.display = 'block';
+});
+
+document.getElementById('openSaveBoxBtn').addEventListener('click', () => {
+  if (!latestCalculation) return;
+  const saveBox = document.getElementById('saveDesignBox');
+  const isHidden = saveBox.style.display === 'none';
+  saveBox.style.display = isHidden ? 'block' : 'none';
+  if (isHidden) {
+    saveBox.classList.remove('page-animate');
+    void saveBox.offsetWidth;
+    saveBox.classList.add('page-animate');
+    document.getElementById('designNameInput').focus();
+  }
+});
+
+document.getElementById('saveDesignBtn').addEventListener('click', async () => {
+  if (!latestCalculation) return;
+
+  const nameInput = document.getElementById('designNameInput');
+  const statusMsg = document.getElementById('saveStatusMsg');
+  const hintBox = document.getElementById('similarDesignsHint');
+  const saveBox = document.getElementById('saveDesignBox');
+  const saveButton = document.getElementById('saveDesignBtn');
+  const designName = nameInput.value.trim();
+
+  if (!designName) {
+    statusMsg.style.color = '#333';
+    statusMsg.textContent = 'Please enter a Design Name first.';
+    nameInput.focus();
+    return;
+  }
+
+  const existing = allSavedDesignsCache.find(
+    (d) => d.designName.trim().toLowerCase() === designName.toLowerCase()
+  );
+
+  if (existing) {
+    const ok = confirm(`A design named "${existing.designName}" already exists. Do you want to replace it?`);
+    if (!ok) return;
+  }
+
+  const record = {
+    ...(existing ? { id: existing.id } : {}),
+    designName,
+    photo: currentCompressedPhoto || existing?.photo || null,
+    createdAt: Date.now(),
+    ...latestCalculation
+  };
+
+  saveButton.disabled = true;
+  saveButton.textContent = 'Saving…';
+  try {
+    await addDesignToDB(record);
+    nameInput.value = '';
+    document.getElementById('designPhotoInput').value = '';
+    const preview = document.getElementById('designPhotoPreview');
+    preview.style.display = 'none';
+    preview.src = '';
+    hintBox.style.display = 'none';
+    hintBox.innerHTML = '';
+    currentCompressedPhoto = null;
+    saveBox.style.display = 'none';
+
+    statusMsg.style.color = '#333';
+    statusMsg.textContent = existing ? `Replaced "${designName}"!` : `Saved "${designName}"!`;
+    setTimeout(() => { statusMsg.textContent = ''; }, 3000);
+
+    await updateSavedBadge();
+  } catch (err) {
+    statusMsg.style.color = '#333';
+    statusMsg.textContent = 'Error saving design. Storage may be full.';
+  } finally {
+    saveButton.disabled = false;
+    saveButton.textContent = 'Save Design & Costing';
+  }
+});
+
+async function updateSavedBadge() {
+  allSavedDesignsCache = await getAllDesignsFromDB();
+  const savedIds = new Set(allSavedDesignsCache.map((item) => item.id));
+  selectedDesignIds.forEach((id) => {
+    if (!savedIds.has(id)) selectedDesignIds.delete(id);
+  });
+  document.getElementById('savedCountBadge').textContent = allSavedDesignsCache.length;
+}
+
+async function refreshSavedDesigns() {
+  await updateSavedBadge();
+  renderFilteredDesigns();
+}
+
+function updateSelectionControls(visibleDesigns = []) {
+  const countEl = document.getElementById('selectedDesignCount');
+  const selectAllEl = document.getElementById('selectAllDesigns');
+  const deleteButton = document.getElementById('deleteSelectedDesignsBtn');
+  const selectedCount = selectedDesignIds.size;
+  countEl.textContent = `${selectedCount} selected`;
+  deleteButton.disabled = selectedCount === 0;
+
+  const selectedVisibleCount = visibleDesigns.filter((item) => selectedDesignIds.has(item.id)).length;
+  selectAllEl.checked = visibleDesigns.length > 0 && selectedVisibleCount === visibleDesigns.length;
+  selectAllEl.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleDesigns.length;
+}
+
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderFilteredDesigns() {
+  const listEl = document.getElementById('savedDesignsList');
+  const searchQuery = document.getElementById('searchDesignInput').value.trim().toLowerCase();
+  const pannoFilter = document.getElementById('filterPannoSelect').value;
+  const sortBy = document.getElementById('sortDesignSelect').value;
+
+  let filtered = allSavedDesignsCache.filter((item) => {
+    const matchesName = item.designName.toLowerCase().includes(searchQuery);
+    const matchesPanno = pannoFilter === 'all' || String(item.panno) === pannoFilter;
+    return matchesName && matchesPanno;
+  });
+
+  filtered.sort((a, b) => {
+    if (sortBy === 'oldest') return a.createdAt - b.createdAt;
+    if (sortBy === 'costLow') return a.totalCost - b.totalCost;
+    if (sortBy === 'costHigh') return b.totalCost - a.totalCost;
+    if (sortBy === 'name') return a.designName.localeCompare(b.designName);
+    return b.createdAt - a.createdAt; // newest
+  });
+
+  updateSelectionControls(filtered);
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<p style="color:#666; text-align:center; grid-column:1/-1;">No saved designs found.</p>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((item) => {
+    const dateStr = new Date(item.createdAt).toLocaleDateString('en-IN', {
+      day: '2-digit', month: 'short', year: 'numeric'
+    });
+
+    const activeFeeders = (item.feeders || []).filter((f) => f.pick > 0);
+    const feederRows = activeFeeders.length > 0
+      ? activeFeeders.map((f) => `
+          <tr>
+            <td>F${f.feeder}</td>
+            <td>${f.pick}</td>
+            <td>${f.denier}D</td>
+            <td>₹${f.rate}</td>
+            <td>${f.cards}</td>
+            <td>${f.weight}kg</td>
+            <td>₹${f.cost}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="7">No feeder picks entered</td></tr>';
+
+    const photoHTML = item.photo
+      ? `<img src="${item.photo}" class="design-thumb" alt="Design" onclick="openFullImage('${item.photo}')">`
+      : `<div class="design-no-photo">No Photo</div>`;
+
+    return `
+      <div class="design-card">
+        <div class="design-card-header">
+          <label class="design-select-label" aria-label="Select design">
+            <input type="checkbox" class="design-select" data-design-id="${item.id}" ${selectedDesignIds.has(item.id) ? 'checked' : ''}>
+          </label>
+          ${photoHTML}
+          <div>
+            <h4 class="design-title">${escapeHTML(item.designName)}</h4>
+            <div class="design-meta">${dateStr} • Panno: ${item.panno} • Pick: ${item.pick} • Len: ${item.length}</div>
+            <div class="design-cost-pill">Total Cost: ₹${item.totalCost.toFixed(2)}</div>
+          </div>
+        </div>
+
+        <details class="design-details">
+          <summary>View Full Costing Details</summary>
+          <ul class="detail-list">
+            <li><strong>Fabric Cut:</strong> ${item.cutMeters} m (${item.cutInches} in)</li>
+            <li><strong>Warp:</strong> ${item.warpDenier}D | Tar: ${item.warpTar} | Rate: ₹${item.warpRate} → <strong>₹${item.warpCost}</strong></li>
+            <li><strong>Total Cards:</strong> ${item.totalCards} | <strong>Avg Pick:</strong> ${item.avgPick}</li>
+            <li><strong>Job Rate:</strong> ₹${item.jobRate} | <strong>Fixed Cost:</strong> ₹${item.fixedCost}</li>
+            ${item.sellRate ? `<li><strong>Sell Rate:</strong> ₹${item.sellRate} → <strong>Sell Job: ₹${item.sellJob}</strong></li>` : ''}
+          </ul>
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>Fdr</th>
+                <th>Pick</th>
+                <th>Den</th>
+                <th>Rate</th>
+                <th>Cards</th>
+                <th>Wt</th>
+                <th>Cost</th>
+              </tr>
+            </thead>
+            <tbody>${feederRows}</tbody>
+          </table>
+        </details>
+
+        <div class="card-actions">
+          <button type="button" class="btn-load" onclick="loadSavedDesign(${item.id})">Load into Calculator</button>
+          <button type="button" class="btn-delete" onclick="removeSavedDesign(${item.id})">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openFullImage(src) {
+  document.getElementById('imgModalSrc').src = src;
+  document.getElementById('imgModal').style.display = 'flex';
+}
+
+document.getElementById('imgModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.getElementById('imgModal').style.display = 'none';
+});
+
+async function loadSavedDesign(id) {
+  const item = allSavedDesignsCache.find((d) => d.id === id);
+  if (!item) return;
+
+  document.getElementById('pick').value = item.pick;
+  document.getElementById('panno').value = item.panno;
+  document.getElementById('length').value = item.length;
+  document.getElementById('warpDenier').value = item.warpDenier;
+  document.getElementById('warpTar').value = item.warpTar;
+  document.getElementById('warpCostInput').value = item.warpRate;
+  document.getElementById('jobRate').value = item.jobRate;
+  document.getElementById('fixedCost').value = item.fixedCost;
+  document.getElementById('sellRate').value = item.sellRate || '';
+
+  for (let feeder = 1; feeder <= 8; feeder++) {
+    document.getElementById(`pick${feeder}`).value = '';
+  }
+  (item.feeders || []).forEach((f) => {
+    if (!Number.isInteger(Number(f.feeder)) || Number(f.feeder) < 1 || Number(f.feeder) > 8) return;
+    document.getElementById(`pick${f.feeder}`).value = f.pick ?? '';
+    document.getElementById(`feeder${f.feeder}Denier`).value = f.denier ?? '';
+    document.getElementById(`feeder${f.feeder}Rate`).value = f.rate ?? '';
+  });
+
+  // Load Design Name and Photo into Save Design section
+  document.getElementById('designNameInput').value = item.designName || '';
+  document.getElementById('designPhotoInput').value = '';
+  const preview = document.getElementById('designPhotoPreview');
+  if (item.photo) {
+    currentCompressedPhoto = item.photo;
+    preview.src = item.photo;
+    preview.style.display = 'block';
+  } else {
+    currentCompressedPhoto = null;
+    preview.src = '';
+    preview.style.display = 'none';
+  }
+  const hintBox = document.getElementById('similarDesignsHint');
+  if (hintBox) hintBox.style.display = 'none';
+  document.getElementById('saveDesignBox').style.display = 'block';
+
+  update();
+  switchTab('calc');
+}
+
+async function removeSavedDesign(id) {
+  if (!confirm('Delete this saved design?')) return;
+  await deleteDesignFromDB(id);
+  selectedDesignIds.delete(id);
+  await refreshSavedDesigns();
+}
+
+document.getElementById('selectAllDesigns').addEventListener('change', (e) => {
+  const visibleIds = Array.from(document.querySelectorAll('#savedDesignsList .design-select'))
+    .map((checkbox) => Number(checkbox.dataset.designId));
+  visibleIds.forEach((id) => {
+    if (e.target.checked) selectedDesignIds.add(id);
+    else selectedDesignIds.delete(id);
+  });
+  renderFilteredDesigns();
+});
+
+document.getElementById('savedDesignsList').addEventListener('change', (e) => {
+  if (!e.target.matches('.design-select')) return;
+  const id = Number(e.target.dataset.designId);
+  if (e.target.checked) selectedDesignIds.add(id);
+  else selectedDesignIds.delete(id);
+  updateSelectionControls(Array.from(document.querySelectorAll('#savedDesignsList .design-select'))
+    .map((checkbox) => allSavedDesignsCache.find((item) => item.id === Number(checkbox.dataset.designId)))
+    .filter(Boolean));
+});
+
+document.getElementById('deleteSelectedDesignsBtn').addEventListener('click', async (e) => {
+  const ids = Array.from(selectedDesignIds);
+  if (!ids.length || !confirm(`Delete all ${ids.length} selected designs? This cannot be undone.`)) return;
+
+  const button = e.currentTarget;
+  const status = document.getElementById('bulkDeleteStatus');
+  button.disabled = true;
+  button.textContent = 'Deleting…';
+  status.textContent = '';
+  try {
+    await deleteDesignsFromDB(ids);
+    ids.forEach((id) => selectedDesignIds.delete(id));
+    await refreshSavedDesigns();
+  } catch (err) {
+    status.textContent = 'Could not delete the selected designs. Please try again.';
+  } finally {
+    button.textContent = 'Delete Selected';
+    renderFilteredDesigns();
+  }
+});
+
+// Search & Filter Event Listeners
+document.getElementById('searchDesignInput').addEventListener('input', renderFilteredDesigns);
+document.getElementById('filterPannoSelect').addEventListener('change', renderFilteredDesigns);
+document.getElementById('sortDesignSelect').addEventListener('change', renderFilteredDesigns);
+
+// Initialize on DOM load
+window.addEventListener('DOMContentLoaded', async () => {
+  loadInputs();
+
+  document.querySelectorAll('#calculatorPage input[type="number"], #calculatorPage select').forEach((el) => {
+    el.addEventListener('input', update);
+    el.addEventListener('change', update);
+  });
+
+  update();
+  await updateSavedBadge();
+
+  if (getStoredValue('activeTab') === 'saved') {
+    switchTab('saved');
+  }
+});
+
+// Move focus to next input when pressing Enter
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.closest('#calculatorPage')) {
+    const inputs = Array.from(document.querySelectorAll('#calculatorPage input[type="number"], #calculatorPage select'));
+    const currentIndex = inputs.indexOf(e.target);
+
+    if (currentIndex > -1 && currentIndex < inputs.length - 1) {
+      e.preventDefault();
+      const nextInput = inputs[currentIndex + 1];
+      nextInput.focus();
+
+      if (nextInput.setSelectionRange && nextInput.value.length) {
+        const len = nextInput.value.length;
+        nextInput.setSelectionRange(len, len);
+      }
+    }
+  }
+});

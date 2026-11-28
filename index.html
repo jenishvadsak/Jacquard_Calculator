@@ -2,10 +2,10 @@
 <html lang="en">
    <head>
       <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="apple-mobile-web-app-capable" content="yes">
       <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-      <meta name="theme-color" content="#3367D6">
+      <meta name="theme-color" content="#222222">
       <meta name="description" content="Fabric production cost calculator">
       <meta http-equiv="refresh" content="300">
       <title>Fabric Cost Calculator</title>
@@ -136,7 +136,7 @@
          bottom: 20px;
          right: 20px;
          padding: 10px 15px;
-         background-color: #3367D6;
+         background-color: #222;
          color: white;
          border: none;
          border-radius: 5px;
@@ -167,10 +167,74 @@
          font-size: 13px;
          }
          }
+         .nav-tabs { display:flex; gap:8px; margin:16px 0; border-bottom:2px solid #e0e0e0; padding-bottom:8px; }
+         .nav-tab { flex:1; padding:10px; font-size:15px; font-weight:bold; border:1px solid #ddd; border-radius:6px; background:#f5f5f5; color:#333; cursor:pointer; text-align:center; min-height:42px; }
+         .nav-tab.active { background:#222; color:#fff; border-color:#222; }
+         .badge { background:rgba(255,255,255,.25); padding:1px 6px; border-radius:10px; font-size:12px; margin-left:4px; }
+         .nav-tab:not(.active) .badge { background:#ddd; color:#333; }
+         .page-animate { animation:pageFadeIn .2s ease-out both; }
+         @keyframes pageFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+         .save-box { margin-top:18px; padding:12px; border:1px solid #ddd; background:#f7f7f7; border-radius:8px; }
+         .save-box h3 { margin:0 0 10px; font-size:16px; color:#222; }
+         .save-box input[type="text"], #savedDesignsPage input[type="search"], #savedDesignsPage select { width:100%; max-width:100%; font-size:16px; padding:8px; border:1px solid #ddd; border-radius:4px; background:#fff; }
+         .save-box input[type="file"] { width:100%; font-size:14px; padding:6px 0; }
+         .similar-hint { font-size:13px; color:#555; margin:-4px 0 8px; }
+         .photo-preview { max-width:120px; max-height:120px; border-radius:6px; border:1px solid #ccc; margin-top:6px; display:none; object-fit:cover; }
+         .btn-primary { width:100%; padding:11px; background:#333; color:#fff; border:0; border-radius:6px; font-size:16px; font-weight:bold; cursor:pointer; margin-top:8px; min-height:44px; }
+         .btn-primary:disabled { background:#9e9e9e; cursor:not-allowed; }
+         .save-msg { margin-top:8px; font-size:14px; font-weight:bold; color:#333; }
+         #savedDesignsPage .filter-bar { display:grid; grid-template-columns:minmax(140px,2fr) minmax(100px,1fr) minmax(135px,1.2fr); align-items:center; gap:6px; margin-bottom:8px; background:#f9f9f9; padding:8px; border-radius:8px; border:1px solid #ddd; }
+         #savedDesignsPage .filter-bar select { min-width:0; height:36px; min-height:36px; line-height:1.2; font-size:14px; padding:6px 26px 6px 7px; }
+         #savedDesignsPage .filter-bar input[type="search"] { min-height:36px; height:36px; font-size:14px; padding:6px 8px; }
+         #savedDesignsPage .full-width { grid-column:auto; min-width:0; }
+         #savedDesignsPage .design-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:14px; }
+         #savedDesignsPage .design-card { min-width:0; border:1px solid #ddd; border-radius:8px; overflow:hidden; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+         #savedDesignsPage .design-card-header { display:flex; gap:12px; padding:12px; align-items:center; min-width:0; border-bottom:1px solid #eee; }
+         #savedDesignsPage .design-select-label { display:flex; align-items:center; margin:0; flex:0 0 auto; }
+         #savedDesignsPage .design-select { width:18px; height:18px; margin:0; }
+         #savedDesignsPage .design-thumb, #savedDesignsPage .design-no-photo { width:80px; height:80px; border-radius:6px; flex:0 0 80px; }
+         #savedDesignsPage .design-thumb { object-fit:cover; background:#eee; border:1px solid #ddd; cursor:pointer; }
+         #savedDesignsPage .design-no-photo { display:flex; align-items:center; justify-content:center; background:#f0f0f0; border:1px dashed #ccc; font-size:11px; color:#777; text-align:center; }
+         #savedDesignsPage .design-title { font-size:17px; font-weight:bold; margin:0 0 4px; overflow-wrap:anywhere; }
+         #savedDesignsPage .design-meta { font-size:12px; color:#666; margin-bottom:4px; overflow-wrap:anywhere; }
+         #savedDesignsPage .design-cost-pill { display:inline-block; background:#eee; color:#222; font-weight:bold; padding:3px 8px; border-radius:4px; font-size:14px; }
+         #savedDesignsPage .design-details { margin:0; border:0; border-radius:0; padding:10px 12px; font-size:13px; background:#fafafa; border-bottom:1px solid #eee; }
+         #savedDesignsPage .design-details summary { font-weight:bold; color:#222; cursor:pointer; }
+         #savedDesignsPage .detail-list { margin:8px 0 0; padding:0; list-style:none; line-height:1.6; }
+         #savedDesignsPage .mini-table { width:100%; min-width:0; border-collapse:collapse; margin-top:8px; font-size:12px; }
+         #savedDesignsPage .mini-table th, #savedDesignsPage .mini-table td { border:1px solid #ddd; padding:4px; text-align:center; overflow-wrap:anywhere; }
+         #savedDesignsPage .card-actions { display:flex; gap:8px; padding:10px 12px; }
+         #savedDesignsPage .bulk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; font-size:13px; }
+         #savedDesignsPage .bulk-actions label { display:flex; align-items:center; gap:6px; margin:0; }
+         #savedDesignsPage .bulk-actions input { width:18px; height:18px; margin:0; }
+         #savedDesignsPage .bulk-actions button { padding:5px 9px; border:1px solid #777; border-radius:5px; background:#fff; color:#222; font-size:13px; font-weight:bold; cursor:pointer; min-height:32px; }
+         #savedDesignsPage .bulk-actions button:disabled { opacity:.5; cursor:not-allowed; }
+         #savedDesignsPage .bulk-status { color:#444; font-size:12px; }
+         #savedDesignsPage .bulk-status:empty { display:none; }
+         #savedDesignsPage .btn-load, #savedDesignsPage .btn-delete { padding:8px; border-radius:5px; font-weight:bold; font-size:14px; cursor:pointer; min-height:40px; }
+         #savedDesignsPage .btn-load { flex:2; background:#333; color:#fff; border:0; }
+         #savedDesignsPage .btn-delete { flex:1; background:#fff; color:#222; border:1px solid #777; }
+         .img-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:2000; align-items:center; justify-content:center; padding:15px; }
+         .img-modal img { max-width:100%; max-height:90vh; border-radius:8px; }
+         @media (max-width:480px) {
+            .nav-tabs { gap:6px; } .nav-tab { padding:9px 6px; font-size:14px; }
+            #savedDesignsPage .filter-bar { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+            #savedDesignsPage .filter-bar select { font-size:12px; }
+            #savedDesignsPage .full-width { grid-column:1/-1; }
+            #savedDesignsPage .bulk-actions { flex-wrap:nowrap; gap:6px; font-size:12px; }
+            #savedDesignsPage .bulk-actions button { margin-left:auto; padding:5px 7px; font-size:12px; }
+            #savedDesignsPage .bulk-status { flex-basis:100%; }
+            #savedDesignsPage .design-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+            #savedDesignsPage .design-card-header { gap:9px; padding:10px; align-items:flex-start; }
+            #savedDesignsPage .design-thumb, #savedDesignsPage .design-no-photo { width:64px; height:64px; flex-basis:64px; }
+            #savedDesignsPage .design-title { font-size:16px; } #savedDesignsPage .design-cost-pill { font-size:13px; }
+            #savedDesignsPage .card-actions { padding:9px 10px; }
+         }
       </style>
    </head>
    <body>
       <h2>Fabric Cost Calculator</h2>
+      <div id="calculatorPage">
       <label>Pick on Loom: <input type="number" step="0.01" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" id="pick"></label>
       <label>
          Panno (Machine Width): 
@@ -317,10 +381,50 @@
       <div class="result" id="avgPickResult">Average Pick: —</div>
       <div class="result" id="totalCostResult">Total Cost: —</div>
       <div class="result" id="sellJobResult">Sell Job: —</div>
+         <button type="button" class="btn-primary" id="openSaveBoxBtn" disabled>Save Design</button>
+         <div class="save-box" id="saveDesignBox" style="display: none;">
+            <h3>Save This Design</h3>
+            <label>Design Name:
+               <input type="text" id="designNameInput" autocomplete="off" maxlength="120">
+            </label>
+            <div id="similarDesignsHint" class="similar-hint" style="display: none;"></div>
+            <label>Design Photo (Optional):
+               <input type="file" id="designPhotoInput" accept="image/*">
+            </label>
+            <img id="designPhotoPreview" class="photo-preview" alt="Preview">
+            <button type="button" class="btn-primary" id="saveDesignBtn">Save Design & Costing</button>
+            <div class="save-msg" id="saveStatusMsg"></div>
+         </div>
+      </div>
+      <div class="nav-tabs">
+         <button type="button" class="nav-tab active" id="tabCalc" onclick="switchTab('calc')">Calculator</button>
+         <button type="button" class="nav-tab" id="tabSaved" onclick="switchTab('saved')">Saved Designs <span class="badge" id="savedCountBadge">0</span></button>
+      </div>
+      <div id="savedDesignsPage" style="display: none;">
+         <div class="filter-bar">
+            <div class="full-width"><input type="search" id="searchDesignInput" placeholder="Search by design name..."></div>
+            <div><select id="filterPannoSelect" class="compact-input"><option value="all">All Panno</option><option value="50">Panno 50</option><option value="150">Panno 150</option></select></div>
+            <div><select id="sortDesignSelect" class="compact-input">
+               <option value="newest">Newest First</option><option value="oldest">Oldest First</option>
+               <option value="costLow">Cost: Low to High</option><option value="costHigh">Cost: High to Low</option><option value="name">Name: A to Z</option>
+            </select></div>
+         </div>
+         <div class="bulk-actions">
+            <label><input type="checkbox" id="selectAllDesigns"> Select all shown</label>
+            <span id="selectedDesignCount">0 selected</span>
+            <button type="button" id="deleteSelectedDesignsBtn" disabled>Delete Selected</button>
+            <span id="bulkDeleteStatus" class="bulk-status" role="status" aria-live="polite"></span>
+         </div>
+         <div id="savedDesignsList" class="design-grid"></div>
+      </div>
+      <div id="imgModal" class="img-modal" role="dialog" aria-modal="true" aria-label="Design photo viewer">
+         <img id="imgModalSrc" src="" alt="Full Design">
+      </div>
       <button id="installBtn" class="install-btn">Install App</button>
-      <script src="script.min.js"></script>
+      <script src="app.js"></script>
    </body>
 
 </html>
+
 
 
