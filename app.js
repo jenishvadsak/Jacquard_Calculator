@@ -383,7 +383,7 @@ document.getElementById('designPhotoInput').addEventListener('change', async (e)
     return;
   }
   statusMsg.textContent = '';
-  currentCompressedPhoto = await compressImage(file);
+  currentCompressedPhoto = await compressImage(file); photoRemoved = false;
   if (currentCompressedPhoto) {
     preview.src = currentCompressedPhoto;
     preview.style.display = 'block';
@@ -493,7 +493,7 @@ document.getElementById('saveDesignBtn').addEventListener('click', async () => {
   const record = {
     ...(existing ? { id: existing.id } : {}),
     designName,
-    photo: currentCompressedPhoto || existing?.photo || null,
+    photo: photoRemoved ? null : (currentCompressedPhoto || existing?.photo || null),
     createdAt: Date.now(),
     ...latestCalculation
   };
@@ -501,7 +501,7 @@ document.getElementById('saveDesignBtn').addEventListener('click', async () => {
   saveButton.disabled = true;
   saveButton.textContent = 'Saving…';
   try {
-    await addDesignToDB(record);
+    await addDesignToDB(record); photoRemoved = false;
     nameInput.value = '';
     document.getElementById('designPhotoInput').value = '';
     const preview = document.getElementById('designPhotoPreview');
@@ -697,7 +697,7 @@ async function loadSavedDesign(id) {
   });
 
   // Load Design Name and Photo into Save Design section
-  document.getElementById('designNameInput').value = item.designName || '';
+  document.getElementById('designNameInput').value = item.designName || ''; photoRemoved = false;
   document.getElementById('designPhotoInput').value = '';
   const preview = document.getElementById('designPhotoPreview');
   if (item.photo) {
@@ -874,3 +874,18 @@ document.addEventListener('keydown', (e) => {
     if (!document.hidden) checkStatus();
   });
 })();
+
+// ==========================================
+// 5. REMOVE PHOTO BUTTON (Save Design box)
+// ==========================================
+let photoRemoved = false;
+
+document.getElementById('removePhotoBtn').addEventListener('click', () => {
+  currentCompressedPhoto = null;
+  photoRemoved = true;
+  document.getElementById('designPhotoInput').value = '';
+  const preview = document.getElementById('designPhotoPreview');
+  preview.removeAttribute('src');
+  preview.style.display = 'none';
+  document.getElementById('saveStatusMsg').textContent = '';
+});
