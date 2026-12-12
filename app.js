@@ -113,9 +113,9 @@ function update() {
     `Fabric Cut: ${cutMeters.toFixed(2)} meters (${cutInches.toFixed(2)} inches)`;
 
   // Warp Cost Calculations
-  const warpDenier = parseFloat(document.getElementById('warpDenier').value) || 50;
-  const warpTar = parseFloat(document.getElementById('warpTar').value) || 28400;
-  const warpRate = parseFloat(document.getElementById('warpCostInput').value) || 315;
+  const warpDenierRaw = parseFloat(document.getElementById('warpDenier').value); const warpDenier = Number.isFinite(warpDenierRaw) ? warpDenierRaw : 50;
+  const warpTarRaw = parseFloat(document.getElementById('warpTar').value); const warpTar = Number.isFinite(warpTarRaw) ? warpTarRaw : 28400;
+  const warpRateRaw = parseFloat(document.getElementById('warpCostInput').value); const warpRate = Number.isFinite(warpRateRaw) ? warpRateRaw : 315;
 
   let warpCost = (warpTar * warpDenier * cutMeters) / 9000000 * warpRate;
   if (panno <= 100) {
@@ -253,7 +253,7 @@ async function addDesignToDB(record) {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     tx.objectStore(STORE_NAME).put(record);
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('Aborted'));
   });
 }
 
@@ -273,7 +273,7 @@ async function deleteDesignFromDB(id) {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     tx.objectStore(STORE_NAME).delete(id);
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('Aborted'));
   });
 }
 
@@ -608,7 +608,7 @@ function renderFilteredDesigns() {
       : '<tr><td colspan="7">No feeder picks entered</td></tr>';
 
     const photoHTML = item.photo
-      ? `<img src="${item.photo}" class="design-thumb" alt="Design" onclick="openFullImage('${item.photo}')">`
+      ? `<img src="${item.photo}" class="design-thumb" alt="Design" onclick="openFullImage(this.src)">`
       : `<div class="design-no-photo">No Photo</div>`;
 
     return `
@@ -632,7 +632,7 @@ function renderFilteredDesigns() {
             <li><strong>Warp:</strong> ${item.warpDenier}D | Tar: ${item.warpTar} | Rate: ₹${item.warpRate} → <strong>₹${item.warpCost}</strong></li>
             <li><strong>Total Cards:</strong> ${item.totalCards} | <strong>Avg Pick:</strong> ${item.avgPick}</li>
             <li><strong>Job Rate:</strong> ₹${item.jobRate} | <strong>Fixed Cost:</strong> ₹${item.fixedCost}</li>
-            ${item.sellRate ? `<li><strong>Sell Rate:</strong> ₹${item.sellRate} → <strong>Sell Job: ₹${item.sellJob}</strong></li>` : ''}
+            ${item.sellRate ? `<li><strong>Sell Rate:</strong> ₹${item.sellRate} → <strong>Sell Job: ${item.sellJob != null ? '₹' + item.sellJob : '—'}</strong></li>` : ''}
           </ul>
           <table class="mini-table">
             <thead>
@@ -665,7 +665,7 @@ function openFullImage(src) {
 }
 
 document.getElementById('imgModal').addEventListener('click', (e) => {
-  if (e.target === e.currentTarget) e.currentTarget.style.display = 'none';
+  e.currentTarget.style.display = 'none';
 });
 
 document.addEventListener('keydown', (e) => {
@@ -745,7 +745,7 @@ document.getElementById('savedDesignsList').addEventListener('change', (e) => {
 });
 
 document.getElementById('deleteSelectedDesignsBtn').addEventListener('click', async (e) => {
-  const ids = Array.from(selectedDesignIds);
+  const visibleIds = Array.from(document.querySelectorAll('#savedDesignsList .design-select')).map((cb) => Number(cb.dataset.designId)); const ids = visibleIds.filter((id) => selectedDesignIds.has(id));
   if (!ids.length || !confirm(`Delete all ${ids.length} selected designs? This cannot be undone.`)) return;
 
   const button = e.currentTarget;
@@ -790,7 +790,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 // Move focus to next input when pressing Enter
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.closest('#calculatorPage')) {
-    const inputs = Array.from(document.querySelectorAll('#calculatorPage input[type="number"], #calculatorPage select'));
+    const inputs = Array.from(document.querySelectorAll('#calculatorPage input[type="number"], #calculatorPage select')).filter((el) => !el.disabled && el.offsetParent !== null);
     const currentIndex = inputs.indexOf(e.target);
 
     if (currentIndex > -1 && currentIndex < inputs.length - 1) {
@@ -805,3 +805,72 @@ document.addEventListener('keydown', (e) => {
     }
   }
 });
+
+// ==========================================
+// 4. AUTO-UPDATE + REMOTE ON/OFF SWITCH (controlled by status.json)
+// ==========================================
+(function () {
+  const CHECK_EVERY_MS = 5 * 60 * 1000;
+  let loadedVersion = null;
+  let lockBox = null;
+
+  function lockApp(message) {
+    const text = message || 'This app is currently unavailable.';
+    if (!lockBox) {
+      lockBox = document.createElement('div');
+      lockBox.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;color:#222;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:18px;font-weight:bold;';
+      document.body.appendChild(lockBox);
+    }
+    lockBox.textContent = text;
+    setStoredValue('appLocked', text);
+  }
+
+  function unlockApp() {
+    if (lockBox) { lockBox.remove(); lockBox = null; }
+    setStoredValue('appLocked', '');
+  }
+
+  // Only reload when the user is not in the middle of saving or selecting
+  function isSafeToReload() {
+    const saveBox = document.getElementById('saveDesignBox');
+    const nameInput = document.getElementById('designNameInput');
+    const saveOpen = saveBox && saveBox.style.display !== 'none';
+    const typedName = nameInput && nameInput.value.trim() !== '';
+    return !saveOpen && !typedName && !currentCompressedPhoto && selectedDesignIds.size === 0;
+  }
+
+  async function checkStatus() {
+    try {
+      const res = await fetch('status.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const status = await res.json();
+
+      if (status.enabled === false) { lockApp(status.message); return; }
+      unlockApp();
+
+      const version = String(status.version);
+      if (loadedVersion === null) { loadedVersion = version; return; }
+
+      if (version !== loadedVersion && isSafeToReload()) {
+        try {
+          await Promise.all([
+            fetch('index.html', { cache: 'reload' }),
+            fetch('app.js', { cache: 'reload' })
+          ]);
+        } catch (err) { /* reload anyway */ }
+        location.reload();
+      }
+    } catch (err) {
+      // Offline or status.json missing: do nothing
+    }
+  }
+
+  const savedLock = getStoredValue('appLocked');
+  if (savedLock) lockApp(savedLock);
+
+  checkStatus();
+  setInterval(checkStatus, CHECK_EVERY_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkStatus();
+  });
+})();
