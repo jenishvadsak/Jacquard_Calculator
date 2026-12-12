@@ -1,5 +1,5 @@
 {
   "version": "3",
-  "enabled": false,
+  "enabled": true,
   "message": "This app is currently unavailable."
 }
