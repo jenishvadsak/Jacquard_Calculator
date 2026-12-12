@@ -810,7 +810,7 @@ document.addEventListener('keydown', (e) => {
 // 4. AUTO-UPDATE + REMOTE ON/OFF SWITCH (controlled by status.json)
 // ==========================================
 (function () {
-  const CHECK_EVERY_MS = 5 * 60 * 1000;
+  const CHECK_EVERY_MS = 1 * 60 * 1000;
   let loadedVersion = null;
   let lockBox = null;
 
