@@ -131,17 +131,21 @@
          color: #555;
          }
          .install-btn {
-         position: fixed;
-         bottom: 20px;
-         right: 20px;
-         padding: 10px 15px;
-         background-color: #222;
-         color: white;
-         border: none;
-         border-radius: 5px;
-         z-index: 1000;
-         display: none;
-         }
+          position: fixed;
+          bottom: 20px;
+          right: 20px;
+          padding: 10px 15px;
+          background-color: #222;
+          color: white;
+          border: none;
+          border-radius: 5px;
+          z-index: 1000;
+          display: none;
+          }
+          .save-box {
+          max-height: calc(100vh - 100px);
+          overflow-y: auto;
+          }
          select {
          width: 100%;
          max-width: 100%;
@@ -173,17 +177,17 @@
          .nav-tab:not(.active) .badge { background:#ddd; color:#333; }
          .page-animate { animation:pageFadeIn .2s ease-out both; }
          @keyframes pageFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
-         .save-box { margin-top:18px; padding:12px; border:1px solid #ddd; background:#f7f7f7; border-radius:8px; }
-         .save-box h3 { margin:0 0 10px; font-size:16px; color:#222; }
-         .save-box input[type="text"], #savedDesignsPage input[type="search"], #savedDesignsPage select { width:100%; max-width:100%; font-size:16px; padding:8px; border:1px solid #ddd; border-radius:4px; background:#fff; }
-         .save-box input[type="file"] { width:100%; font-size:14px; padding:6px 0; }
-         .similar-hint { font-size:13px; color:#555; margin:-4px 0 8px; }
-         .photo-preview { max-width:120px; max-height:120px; border-radius:6px; border:1px solid #ccc; margin-top:6px; display:none; object-fit:cover; }
-         .btn-primary { width:100%; padding:11px; background:#333; color:#fff; border:0; border-radius:6px; font-size:16px; font-weight:bold; cursor:pointer; margin-top:8px; min-height:44px; }
-         .btn-primary:disabled { background:#9e9e9e; cursor:not-allowed; }
-         .photo-wrap { position:relative; display:block; width:fit-content; } .btn-remove-photo { display:none; position:absolute; top:4px; left:4px; width:26px; height:26px; padding:0; border:none; border-radius:50%; background:rgba(0,0,0,0.7); color:#fff; font-size:14px; line-height:26px; text-align:center; cursor:pointer; }
-         .photo-preview[style*="block"] + .btn-remove-photo { display:block; }
-         .save-msg { margin-top:8px; font-size:14px; font-weight:bold; color:#333; }
+                   .save-box { margin-top:18px; padding:12px; border:1px solid #ddd; background:#f7f7f7; border-radius:8px; max-height: calc(100vh - 100px); overflow-y: auto; }
+          .save-box h3 { margin:0 0 10px; font-size:16px; color:#222; }
+          .save-box input[type="text"], #savedDesignsPage input[type="search"], #savedDesignsPage select { width:100%; max-width:100%; font-size:16px; padding:8px; border:1px solid #ddd; border-radius:4px; background:#fff; }
+          .save-box input[type="file"] { width:100%; font-size:14px; padding:6px 0; }
+          .similar-hint { font-size:13px; color:#555; margin:-4px 0 8px; }
+          .photo-preview { max-width:120px; max-height:120px; border-radius:6px; border:1px solid #ccc; margin-top:6px; display:none; object-fit:cover; }
+          .btn-primary { width:100%; padding:11px; background:#333; color:#fff; border:0; border-radius:6px; font-size:16px; font-weight:bold; cursor:pointer; margin-top:8px; min-height:44px; }
+          .btn-primary:disabled { background:#9e9e9e; cursor:not-allowed; }
+          .photo-wrap { position:relative; display:block; width:fit-content; } .btn-remove-photo { display:none; position:absolute; top:4px; left:4px; width:26px; height:26px; padding:0; border:none; border-radius:50%; background:rgba(0,0,0,0.7); color:#fff; font-size:14px; line-height:26px; text-align:center; cursor:pointer; }
+          .photo-preview[style*="block"] + .btn-remove-photo { display:block; }
+          .save-msg { margin-top:8px; font-size:14px; font-weight:bold; color:#333; }
          #savedDesignsPage .filter-bar { display:grid; grid-template-columns:minmax(140px,2fr) minmax(100px,1fr) minmax(135px,1.2fr); align-items:center; gap:6px; margin-bottom:8px; background:#f9f9f9; padding:8px; border-radius:8px; border:1px solid #ddd; }
          #savedDesignsPage .filter-bar select { min-width:0; height:36px; min-height:36px; line-height:1.2; font-size:14px; padding:6px 26px 6px 7px; }
          #savedDesignsPage .filter-bar input[type="search"] { min-height:36px; height:36px; font-size:14px; padding:6px 8px; }
