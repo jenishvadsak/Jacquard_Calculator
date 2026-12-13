@@ -621,18 +621,18 @@ function renderFilteredDesigns() {
           <div>
             <h4 class="design-title">${escapeHTML(item.designName)}</h4>
             <div class="design-meta">${dateStr} • Panno: ${item.panno} • Pick: ${item.pick} • Len: ${item.length}</div>
-            <div class="design-cost-pill">Total Cost: ₹${item.totalCost.toFixed(2)}</div>
+            <div class="design-pills"><div class="design-cost-pill">Total Cost: ₹${item.totalCost.toFixed(2)}</div>${item.sellRate ? `<div class="design-cost-pill">Sell Rate: ₹${item.sellRate}</div>` : ''}</div>
           </div>
         </div>
 
         <details class="design-details">
-          <summary>View Full Costing Details</summary>
+          <summary>Costing Details</summary>
           <ul class="detail-list">
             <li><strong>Fabric Cut:</strong> ${item.cutMeters} m (${item.cutInches} in)</li>
             <li><strong>Warp:</strong> ${item.warpDenier}D | Tar: ${item.warpTar} | Rate: ₹${item.warpRate} → <strong>₹${item.warpCost}</strong></li>
             <li><strong>Total Cards:</strong> ${item.totalCards} | <strong>Avg Pick:</strong> ${item.avgPick}</li>
             <li><strong>Job Rate:</strong> ₹${item.jobRate} | <strong>Fixed Cost:</strong> ₹${item.fixedCost}</li>
-            ${item.sellRate ? `<li><strong>Sell Rate:</strong> ₹${item.sellRate} → <strong>Sell Job: ${item.sellJob != null ? '₹' + item.sellJob : '—'}</strong></li>` : ''}
+            ${item.sellRate ? `<li><strong>Sell Job: ${item.sellJob != null ? '₹' + item.sellJob : '—'}</strong></li>` : ''}
           </ul>
           <table class="mini-table">
             <thead>
@@ -889,3 +889,14 @@ document.getElementById('removePhotoBtn').addEventListener('click', () => {
   preview.style.display = 'none';
   document.getElementById('saveStatusMsg').textContent = '';
 });
+
+// ==========================================
+// 6. SAVED DESIGNS: only one "Costing Details" open at a time
+// ==========================================
+document.getElementById('savedDesignsList').addEventListener('toggle', (e) => {
+  const opened = e.target;
+  if (!opened.matches || !opened.matches('details.design-details') || !opened.open) return;
+  document.querySelectorAll('#savedDesignsList details.design-details[open]').forEach((d) => {
+    if (d !== opened) d.open = false;
+  });
+}, true);
