@@ -143,6 +143,11 @@
           display: none;
           }
           .save-box {
+          max-height: calc(100vh - 160px);
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          }
+          .save-box {
           max-height: calc(100vh - 100px);
           overflow-y: auto;
           }
@@ -177,7 +182,7 @@
          .nav-tab:not(.active) .badge { background:#ddd; color:#333; }
          .page-animate { animation:pageFadeIn .2s ease-out both; }
          @keyframes pageFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
-                   .save-box { margin-top:18px; padding:12px; border:1px solid #ddd; background:#f7f7f7; border-radius:8px; max-height: calc(100vh - 100px); overflow-y: auto; }
+                   .save-box { margin-top:18px; padding:12px; border:1px solid #ddd; background:#f7f7f7; border-radius:8px; max-height: calc(100vh - 160px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
           .save-box h3 { margin:0 0 10px; font-size:16px; color:#222; }
           .save-box input[type="text"], #savedDesignsPage input[type="search"], #savedDesignsPage select { width:100%; max-width:100%; font-size:16px; padding:8px; border:1px solid #ddd; border-radius:4px; background:#fff; }
           .save-box input[type="file"] { width:100%; font-size:14px; padding:6px 0; }
