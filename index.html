@@ -96,6 +96,7 @@
          margin-bottom: 8px;
          font-size: 14px;
          }
+         #materialCostBody { overflow:hidden; }
          .material-wrapper {
          display: grid;
          grid-template-columns: 1fr;
@@ -187,13 +188,13 @@
                transition: transform .09s ease-out;
             }
             @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-               details::details-content {
+               details:not(#materialCostDetails)::details-content {
                   interpolate-size: allow-keywords;
                   height: 0;
                   overflow: clip;
                   transition: height .34s cubic-bezier(.32, 0, .2, 1), content-visibility .34s allow-discrete;
                }
-               details[open]::details-content { height: auto; }
+               details:not(#materialCostDetails)[open]::details-content { height: auto; }
             }
          }
          @keyframes pageFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
@@ -280,8 +281,9 @@
          </select>
       </label>
       <label>Length: <input type="number" step="0.01" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" id="length"></label>
-      <details>
+      <details id="materialCostDetails">
          <summary><strong>Material Cost Details</strong></summary>
+         <div id="materialCostBody">
          <div class="feeder-config">
             <div class="feeder-config-item">
                <div class="feeder-header">Feeder 1</div>
@@ -336,6 +338,7 @@
                <label>Job Rate: <input type="number" step="0.01" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" id="jobRate" value="0.22"></label>
                <label>Fixed Cost: <input type="number" step="0.01" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" id="fixedCost" value="35"></label>
             </fieldset>
+         </div>
          </div>
       </details>
       <div class="result" id="cutOutput">Fabric Cut: —</div>

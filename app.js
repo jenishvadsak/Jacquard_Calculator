@@ -852,8 +852,40 @@ document.getElementById('searchDesignInput').addEventListener('input', renderFil
 document.getElementById('filterPannoSelect').addEventListener('change', renderFilteredDesigns);
 document.getElementById('sortDesignSelect').addEventListener('change', renderFilteredDesigns);
 
+// Keep the native disclosure open until the closing animation finishes.
+function enableMaterialAnimation() {
+  const details = document.getElementById('materialCostDetails');
+  const body = document.getElementById('materialCostBody');
+  if (!body?.animate) return;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let animation = null;
+  details.querySelector('summary').addEventListener('click', (event) => {
+    if (reducedMotion.matches) return;
+    event.preventDefault();
+    if (animation) {
+      animation.reverse();
+      return;
+    }
+
+    const opening = !details.open;
+    details.open = true;
+    const fullHeight = body.getBoundingClientRect().height + 'px';
+    animation = body.animate(
+      { height: opening ? ['0px', fullHeight] : [fullHeight, '0px'] },
+      { duration: 340, easing: 'cubic-bezier(.32, 0, .2, 1)', fill: 'both' }
+    );
+    animation.onfinish = () => {
+      details.open = animation.playbackRate > 0 ? opening : !opening;
+      animation.cancel();
+      animation = null;
+    };
+  });
+}
+
 // Initialize on DOM load
 window.addEventListener('DOMContentLoaded', async () => {
+  enableMaterialAnimation();
   loadInputs();
 
   document.querySelectorAll('#calculatorPage input[type="number"], #calculatorPage select').forEach((el) => {
