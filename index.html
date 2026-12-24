@@ -96,7 +96,7 @@
          margin-bottom: 8px;
          font-size: 14px;
          }
-         #materialCostBody { overflow:hidden; }
+         #materialCostBody, .costing-body { overflow:hidden; }
          .material-wrapper {
          display: grid;
          grid-template-columns: 1fr;
@@ -188,13 +188,13 @@
                transition: transform .09s ease-out;
             }
             @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-               details:not(#materialCostDetails)::details-content {
+               details.description::details-content {
                   interpolate-size: allow-keywords;
                   height: 0;
                   overflow: clip;
                   transition: height .34s cubic-bezier(.32, 0, .2, 1), content-visibility .34s allow-discrete;
                }
-               details:not(#materialCostDetails)[open]::details-content { height: auto; }
+               details.description[open]::details-content { height: auto; }
             }
          }
          @keyframes pageFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }

@@ -703,6 +703,7 @@ function renderFilteredDesigns() {
 
         <details class="design-details">
           <summary>Costing Details</summary>
+          <div class="costing-body">
           <ul class="detail-list">
             <li><strong>Fabric Cut:</strong> ${item.cutMeters} m (${item.cutInches} in)</li>
             <li><strong>Warp:</strong> ${item.warpDenier}D | Tar: ${item.warpTar} | Rate: ₹${item.warpRate} → <strong>₹${item.warpCost}</strong></li>
@@ -729,6 +730,7 @@ function renderFilteredDesigns() {
               <summary>Description</summary>
               <p>${escapeHTML(item.description)}</p>
             </details>` : ''}
+          </div>
         </details>
 
         <div class="card-actions">
@@ -852,40 +854,58 @@ document.getElementById('searchDesignInput').addEventListener('input', renderFil
 document.getElementById('filterPannoSelect').addEventListener('change', renderFilteredDesigns);
 document.getElementById('sortDesignSelect').addEventListener('change', renderFilteredDesigns);
 
-// Keep the native disclosure open until the closing animation finishes.
-function enableMaterialAnimation() {
-  const details = document.getElementById('materialCostDetails');
-  const body = document.getElementById('materialCostBody');
-  if (!body?.animate) return;
+// Keep each disclosure open while its content is animating, including on Safari.
+const detailsAnimations = new WeakMap();
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let animation = null;
-  details.querySelector('summary').addEventListener('click', (event) => {
-    if (reducedMotion.matches) return;
-    event.preventDefault();
-    if (animation) {
-      animation.reverse();
-      return;
+function setCostDetailsOpen(details, open) {
+  const running = detailsAnimations.get(details);
+  if (running) {
+    if (running.open !== open) {
+      running.open = open;
+      running.animation.reverse();
     }
+    return;
+  }
 
-    const opening = !details.open;
-    details.open = true;
-    const fullHeight = body.getBoundingClientRect().height + 'px';
-    animation = body.animate(
-      { height: opening ? ['0px', fullHeight] : [fullHeight, '0px'] },
-      { duration: 340, easing: 'cubic-bezier(.32, 0, .2, 1)', fill: 'both' }
-    );
-    animation.onfinish = () => {
-      details.open = animation.playbackRate > 0 ? opening : !opening;
-      animation.cancel();
-      animation = null;
-    };
-  });
+  const body = details.querySelector('#materialCostBody, .costing-body');
+  if (!body?.animate || reducedMotion.matches) {
+    details.open = open;
+    return;
+  }
+
+  details.open = true;
+  const fullHeight = body.getBoundingClientRect().height + 'px';
+  const animation = body.animate(
+    { height: open ? ['0px', fullHeight] : [fullHeight, '0px'] },
+    { duration: 340, easing: 'cubic-bezier(.32, 0, .2, 1)', fill: 'both' }
+  );
+  const state = { open, animation };
+  detailsAnimations.set(details, state);
+  animation.onfinish = () => {
+    details.open = state.open;
+    animation.cancel();
+    detailsAnimations.delete(details);
+  };
 }
+
+// Delegate clicks so newly saved, filtered and sorted cards work the same way.
+document.addEventListener('click', (event) => {
+  const summary = event.target.closest('#materialCostDetails > summary, .design-details > summary');
+  if (!summary) return;
+  event.preventDefault();
+  const details = summary.parentElement;
+  const opening = !(detailsAnimations.get(details)?.open ?? details.open);
+  if (opening && details.classList.contains('design-details')) {
+    document.querySelectorAll('#savedDesignsList .design-details[open]').forEach((other) => {
+      if (other !== details) setCostDetailsOpen(other, false);
+    });
+  }
+  setCostDetailsOpen(details, opening);
+});
 
 // Initialize on DOM load
 window.addEventListener('DOMContentLoaded', async () => {
-  enableMaterialAnimation();
   loadInputs();
 
   document.querySelectorAll('#calculatorPage input[type="number"], #calculatorPage select').forEach((el) => {
@@ -1004,13 +1024,3 @@ document.getElementById('removePhotoBtn').addEventListener('click', () => {
   document.getElementById('saveStatusMsg').textContent = '';
 });
 
-// ==========================================
-// 6. SAVED DESIGNS: only one "Costing Details" open at a time
-// ==========================================
-document.getElementById('savedDesignsList').addEventListener('toggle', (e) => {
-  const opened = e.target;
-  if (!opened.matches || !opened.matches('details.design-details') || !opened.open) return;
-  document.querySelectorAll('#savedDesignsList details.design-details[open]').forEach((d) => {
-    if (d !== opened) d.open = false;
-  });
-}, true);
