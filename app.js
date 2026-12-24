@@ -45,8 +45,51 @@ const STORAGE_KEYS = [
   'sellRate'
 ];
 
+const DIGIT_LIMITS = {
+  pick: 4,
+  length: 7,
+  warpDenier: 4,
+  warpTar: 7,
+  warpCostInput: 5,
+  jobRate: 4,
+  fixedCost: 5
+};
+
 for (let i = 1; i <= 8; i++) {
   STORAGE_KEYS.push(`feeder${i}Denier`, `feeder${i}Rate`, `pick${i}`);
+  DIGIT_LIMITS[`feeder${i}Denier`] = 4;
+  DIGIT_LIMITS[`feeder${i}Rate`] = 5;
+  DIGIT_LIMITS[`pick${i}`] = 6;
+}
+
+function limitDigits(input, limit) {
+  let previous = input.value;
+  input.addEventListener('beforeinput', (event) => {
+    previous = input.value;
+    // Exponent notation would bypass the decimal digit limit.
+    if (/[eE]/.test(event.data || '')) event.preventDefault();
+  });
+
+  function enforceLimit(event) {
+    const value = input.value;
+    const digits = value.replace(/\D/g, '').length;
+    if (/[eE]/.test(value)) {
+      input.value = previous;
+    } else if (digits > limit) {
+      // Reject an extra keystroke anywhere in the field. Clip longer pastes.
+      if (event.inputType === 'insertText' && event.data?.length === 1) {
+        input.value = previous;
+      } else {
+        const end = limit + (value.startsWith('-') ? 1 : 0);
+        const decimal = value.indexOf('.');
+        input.value = value.slice(0, decimal >= 0 && decimal < end ? end + 1 : end);
+      }
+    }
+    previous = input.value;
+  }
+
+  input.addEventListener('input', enforceLimit);
+  input.addEventListener('change', enforceLimit);
 }
 
 let latestCalculation = null;
@@ -100,7 +143,7 @@ function update() {
   document.getElementById('openSaveBoxBtn').disabled = !isValid;
 
   if (!isValid) {
-    document.getElementById('saveDesignBox').style.display = 'none';
+    setSaveBoxOpen(false);
     latestCalculation = null;
     clearResults();
     return;
@@ -342,6 +385,8 @@ function switchTab(tabName) {
   const tabCalc = document.getElementById('tabCalc');
   const tabSaved = document.getElementById('tabSaved');
 
+  if (tabName === 'calc' && tabCalc.classList.contains('active')) return;
+
   if (tabName === 'saved') {
     calcPage.style.display = 'none';
     savedPage.style.display = 'block';
@@ -451,17 +496,45 @@ document.getElementById('designNameInput').addEventListener('input', (e) => {
   hintBox.style.display = 'block';
 });
 
-document.getElementById('openSaveBoxBtn').addEventListener('click', () => {
+const saveBox = document.getElementById('saveDesignBox');
+const saveToggle = document.getElementById('openSaveBoxBtn');
+const descriptionInput = document.getElementById('designDescriptionInput');
+let descriptionEdited = false;
+
+function setSaveBoxOpen(open) {
+  saveBox.toggleAttribute('inert', !open);
+  saveToggle.setAttribute('aria-expanded', String(open));
+}
+
+saveToggle.addEventListener('click', () => {
   if (!latestCalculation) return;
-  const saveBox = document.getElementById('saveDesignBox');
-  const isHidden = saveBox.style.display === 'none';
-  saveBox.style.display = isHidden ? 'block' : 'none';
-  if (isHidden) {
-    saveBox.classList.remove('page-animate');
-    void saveBox.offsetWidth;
-    saveBox.classList.add('page-animate');
-    document.getElementById('designNameInput').focus();
+  const opening = saveBox.hasAttribute('inert');
+  setSaveBoxOpen(opening);
+  if (opening) document.getElementById('designNameInput').focus();
+});
+
+saveBox.addEventListener('transitionend', (event) => {
+  if (event.target === saveBox && event.propertyName === 'grid-template-rows'
+      && document.activeElement === document.getElementById('designNameInput')) {
+    saveBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
+});
+
+function updateDescriptionCount() {
+  document.getElementById('descriptionCount').textContent =
+    `${descriptionInput.value.length} / ${descriptionInput.maxLength}`;
+}
+
+function resetDescription(value = '') {
+  descriptionInput.value = value;
+  descriptionEdited = false;
+  document.getElementById('descriptionDetails').open = false;
+  updateDescriptionCount();
+}
+
+descriptionInput.addEventListener('input', () => {
+  descriptionEdited = true;
+  updateDescriptionCount();
 });
 
 document.getElementById('saveDesignBtn').addEventListener('click', async () => {
@@ -470,7 +543,6 @@ document.getElementById('saveDesignBtn').addEventListener('click', async () => {
   const nameInput = document.getElementById('designNameInput');
   const statusMsg = document.getElementById('saveStatusMsg');
   const hintBox = document.getElementById('similarDesignsHint');
-  const saveBox = document.getElementById('saveDesignBox');
   const saveButton = document.getElementById('saveDesignBtn');
   const designName = nameInput.value.trim();
 
@@ -493,6 +565,9 @@ document.getElementById('saveDesignBtn').addEventListener('click', async () => {
   const record = {
     ...(existing ? { id: existing.id } : {}),
     designName,
+    // Keep an existing note on a name-only replacement, but allow explicit clearing.
+    description: descriptionEdited ? descriptionInput.value.trim()
+      : (descriptionInput.value || existing?.description || ''),
     photo: photoRemoved ? null : (currentCompressedPhoto || existing?.photo || null),
     createdAt: Date.now(),
     ...latestCalculation
@@ -503,6 +578,7 @@ document.getElementById('saveDesignBtn').addEventListener('click', async () => {
   try {
     await addDesignToDB(record); photoRemoved = false;
     nameInput.value = '';
+    resetDescription();
     document.getElementById('designPhotoInput').value = '';
     const preview = document.getElementById('designPhotoPreview');
     preview.style.display = 'none';
@@ -510,7 +586,7 @@ document.getElementById('saveDesignBtn').addEventListener('click', async () => {
     hintBox.style.display = 'none';
     hintBox.innerHTML = '';
     currentCompressedPhoto = null;
-    saveBox.style.display = 'none';
+    setSaveBoxOpen(false);
 
     statusMsg.style.color = '#333';
     statusMsg.textContent = existing ? `Replaced "${designName}"!` : `Saved "${designName}"!`;
@@ -648,6 +724,11 @@ function renderFilteredDesigns() {
             </thead>
             <tbody>${feederRows}</tbody>
           </table>
+          ${item.description ? `
+            <details class="description">
+              <summary>Description</summary>
+              <p>${escapeHTML(item.description)}</p>
+            </details>` : ''}
         </details>
 
         <div class="card-actions">
@@ -696,8 +777,9 @@ async function loadSavedDesign(id) {
     document.getElementById(`feeder${f.feeder}Rate`).value = f.rate ?? '';
   });
 
-  // Load Design Name and Photo into Save Design section
+  // Restore the editable design information.
   document.getElementById('designNameInput').value = item.designName || ''; photoRemoved = false;
+  resetDescription(item.description || '');
   document.getElementById('designPhotoInput').value = '';
   const preview = document.getElementById('designPhotoPreview');
   if (item.photo) {
@@ -711,7 +793,7 @@ async function loadSavedDesign(id) {
   }
   const hintBox = document.getElementById('similarDesignsHint');
   if (hintBox) hintBox.style.display = 'none';
-  document.getElementById('saveDesignBox').style.display = 'block';
+  setSaveBoxOpen(true);
 
   update();
   switchTab('calc');
@@ -775,6 +857,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   loadInputs();
 
   document.querySelectorAll('#calculatorPage input[type="number"], #calculatorPage select').forEach((el) => {
+    if (DIGIT_LIMITS[el.id]) limitDigits(el, DIGIT_LIMITS[el.id]);
     el.addEventListener('input', update);
     el.addEventListener('change', update);
   });
@@ -832,11 +915,10 @@ document.addEventListener('keydown', (e) => {
 
   // Only reload when the user is not in the middle of saving or selecting
   function isSafeToReload() {
-    const saveBox = document.getElementById('saveDesignBox');
     const nameInput = document.getElementById('designNameInput');
-    const saveOpen = saveBox && saveBox.style.display !== 'none';
+    const saveOpen = !saveBox.hasAttribute('inert');
     const typedName = nameInput && nameInput.value.trim() !== '';
-    return !saveOpen && !typedName && !currentCompressedPhoto && selectedDesignIds.size === 0;
+    return !saveOpen && !typedName && !descriptionInput.value.trim() && !currentCompressedPhoto && selectedDesignIds.size === 0;
   }
 
   async function checkStatus() {

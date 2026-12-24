@@ -142,15 +142,9 @@
           z-index: 1000;
           display: none;
           }
-          .save-box {
-          max-height: calc(100vh - 160px);
-          overflow-y: auto;
-          -webkit-overflow-scrolling: touch;
-          }
-          .save-box {
-          max-height: calc(100vh - 100px);
-          overflow-y: auto;
-          }
+         .save-panel { display:grid; grid-template-rows:1fr; }
+         .save-panel[inert] { grid-template-rows:0fr; opacity:0; visibility:hidden; }
+         .save-clip { min-height:0; overflow:clip; }
          select {
          width: 100%;
          max-width: 100%;
@@ -180,12 +174,44 @@
          .nav-tab.active { background:#222; color:#fff; border-color:#222; }
          .badge { background:rgba(255,255,255,.25); padding:1px 6px; border-radius:10px; font-size:12px; margin-left:4px; }
          .nav-tab:not(.active) .badge { background:#ddd; color:#333; }
-         .page-animate { animation:pageFadeIn .2s ease-out both; }
+         @media (prefers-reduced-motion: no-preference) {
+            .save-panel {
+               transition: grid-template-rows .32s cubic-bezier(.32, 0, .2, 1),
+                           opacity .24s ease, visibility 0s;
+            }
+            .save-panel[inert] { transition-delay:0s, 0s, .32s; }
+            .page-animate, .img-modal img { animation: pageFadeIn .28s cubic-bezier(.22, 1, .36, 1) both; }
+            button { transition: transform .28s cubic-bezier(.2, 1.4, .4, 1); }
+            button:enabled:active {
+               transform: scale(.98);
+               transition: transform .09s ease-out;
+            }
+            @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+               details::details-content {
+                  interpolate-size: allow-keywords;
+                  height: 0;
+                  overflow: clip;
+                  transition: height .34s cubic-bezier(.32, 0, .2, 1), content-visibility .34s allow-discrete;
+               }
+               details[open]::details-content { height: auto; }
+            }
+         }
          @keyframes pageFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
-                   .save-box { margin-top:18px; padding:12px; border:1px solid #ddd; background:#f7f7f7; border-radius:8px; max-height: calc(100vh - 160px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+          .save-box { margin-top:18px; padding:12px; border:1px solid #ddd; background:#f7f7f7; border-radius:8px; max-height: calc(100vh - 160px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
           .save-box h3 { margin:0 0 10px; font-size:16px; color:#222; }
-          .save-box input[type="text"], #savedDesignsPage input[type="search"], #savedDesignsPage select { width:100%; max-width:100%; font-size:16px; padding:8px; border:1px solid #ddd; border-radius:4px; background:#fff; }
+          .save-box input[type="text"], .save-box textarea, #savedDesignsPage input[type="search"], #savedDesignsPage select { width:100%; max-width:100%; font-size:16px; padding:8px; border:1px solid #ddd; border-radius:4px; background:#fff; }
           .save-box input[type="file"] { width:100%; font-size:14px; padding:6px 0; }
+          .description { margin-top:8px; padding:0; border:0; background:transparent; font-size:14px; }
+          .description > summary { display:block; font-weight:normal; list-style:none; }
+          .description > summary::-webkit-details-marker { display:none; }
+          .description > summary::after {
+             content:""; display:inline-block; width:6px; height:6px; margin:0 0 3px 8px;
+             border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg);
+          }
+          .description[open] > summary::after { transform:rotate(225deg); margin-bottom:0; }
+          .description textarea { display:block; margin-top:8px; font-family:inherit; resize:vertical; }
+          .description small { display:block; text-align:right; margin-top:4px; color:#555; }
+          .description p { margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
           .similar-hint { font-size:13px; color:#555; margin:-4px 0 8px; }
           .photo-preview { max-width:120px; max-height:120px; border-radius:6px; border:1px solid #ccc; margin-top:6px; display:none; object-fit:cover; }
           .btn-primary { width:100%; padding:11px; background:#333; color:#fff; border:0; border-radius:6px; font-size:16px; font-weight:bold; cursor:pointer; margin-top:8px; min-height:44px; }
@@ -209,7 +235,7 @@
          #savedDesignsPage .design-meta { font-size:12px; color:#666; margin-bottom:4px; overflow-wrap:anywhere; } #savedDesignsPage .design-pills { display:flex; flex-wrap:wrap; gap:4px; }
          #savedDesignsPage .design-cost-pill { display:inline-block; background:#eee; color:#222; font-weight:bold; padding:3px 8px; border-radius:4px; font-size:14px; }
          #savedDesignsPage .design-details { margin:0; border:0; border-radius:0; padding:10px 12px; font-size:13px; background:#fafafa; border-bottom:1px solid #eee; }
-         #savedDesignsPage .design-details summary { font-weight:bold; color:#222; cursor:pointer; }
+         #savedDesignsPage .design-details > summary { font-weight:bold; color:#222; cursor:pointer; }
          #savedDesignsPage .detail-list { margin:8px 0 0; padding:0; list-style:none; line-height:1.6; }
          #savedDesignsPage .mini-table { width:100%; min-width:0; border-collapse:collapse; margin-top:8px; font-size:12px; }
          #savedDesignsPage .mini-table th, #savedDesignsPage .mini-table td { border:1px solid #ddd; padding:4px; text-align:center; overflow-wrap:anywhere; }
@@ -391,20 +417,29 @@
       <div class="result" id="avgPickResult">Average Pick: —</div>
       <div class="result" id="totalCostResult">Total Cost: —</div>
       <div class="result" id="sellJobResult">Sell Job: —</div>
-         <button type="button" class="btn-primary" id="openSaveBoxBtn" disabled>Save Design</button>
-         <div class="save-box" id="saveDesignBox" style="display: none;">
-            <h3>Save This Design</h3>
-            <label>Design Name:
-               <input type="text" id="designNameInput" autocomplete="off" maxlength="120">
-            </label>
-            <div id="similarDesignsHint" class="similar-hint" style="display: none;"></div>
-            <label>Design Photo (Optional):
-               <input type="file" id="designPhotoInput" accept="image/*">
-            </label>
-            <div class="photo-wrap"><img id="designPhotoPreview" class="photo-preview" alt="Preview">
-            <button type="button" id="removePhotoBtn" class="btn-remove-photo" aria-label="Remove photo">✕</button></div>
-            <button type="button" class="btn-primary" id="saveDesignBtn">Save Design & Costing</button>
-            <div class="save-msg" id="saveStatusMsg"></div>
+         <button type="button" class="btn-primary" id="openSaveBoxBtn" aria-controls="saveDesignBox" aria-expanded="false" disabled>Save Design</button>
+         <div class="save-panel" id="saveDesignBox" inert>
+            <div class="save-clip">
+               <div class="save-box">
+                  <h3>Save This Design</h3>
+                  <label>Design Name:
+                     <input type="text" id="designNameInput" autocomplete="off" maxlength="120">
+                  </label>
+                  <div id="similarDesignsHint" class="similar-hint" style="display: none;"></div>
+                  <label>Design Photo:
+                     <input type="file" id="designPhotoInput" accept="image/*">
+                  </label>
+                  <div class="photo-wrap"><img id="designPhotoPreview" class="photo-preview" alt="Preview">
+                  <button type="button" id="removePhotoBtn" class="btn-remove-photo" aria-label="Remove photo">✕</button></div>
+                  <details class="description" id="descriptionDetails">
+                     <summary>Description:</summary>
+                     <textarea id="designDescriptionInput" aria-label="Design description" aria-describedby="descriptionCount" rows="3" maxlength="150"></textarea>
+                     <small id="descriptionCount">0 / 150</small>
+                  </details>
+                  <button type="button" class="btn-primary" id="saveDesignBtn">Save Design & Costing</button>
+                  <div class="save-msg" id="saveStatusMsg"></div>
+               </div>
+            </div>
          </div>
       </div>
       <div class="nav-tabs">
