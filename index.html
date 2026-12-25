@@ -96,7 +96,8 @@
          margin-bottom: 8px;
          font-size: 14px;
          }
-         #materialCostBody, .costing-body { overflow:hidden; }
+         .details-body { display:flow-root; }
+         .is-animating > .details-body { overflow:hidden; }
          .material-wrapper {
          display: grid;
          grid-template-columns: 1fr;
@@ -143,9 +144,9 @@
           z-index: 1000;
           display: none;
           }
-         .save-panel { display:grid; grid-template-rows:1fr; }
-         .save-panel[inert] { grid-template-rows:0fr; opacity:0; visibility:hidden; }
-         .save-clip { min-height:0; overflow:clip; }
+         .save-panel, .photo-wrap { display:grid; grid-template-rows:1fr; }
+         .save-panel[inert], .photo-wrap[inert] { grid-template-rows:0fr; opacity:0; visibility:hidden; }
+         .save-clip, .photo-content { min-height:0; overflow:clip; }
          select {
          width: 100%;
          max-width: 100%;
@@ -176,25 +177,28 @@
          .badge { background:rgba(255,255,255,.25); padding:1px 6px; border-radius:10px; font-size:12px; margin-left:4px; }
          .nav-tab:not(.active) .badge { background:#ddd; color:#333; }
          @media (prefers-reduced-motion: no-preference) {
-            .save-panel {
-               transition: grid-template-rows .32s cubic-bezier(.32, 0, .2, 1),
-                           opacity .24s ease, visibility 0s;
+            :root {
+               --ease-out: cubic-bezier(.22, .9, .28, 1);
+               --panel-ease: cubic-bezier(.3, .04, .2, 1);
             }
-            .save-panel[inert] { transition-delay:0s, 0s, .32s; }
-            .page-animate, .img-modal img { animation: pageFadeIn .28s cubic-bezier(.22, 1, .36, 1) both; }
-            button { transition: transform .28s cubic-bezier(.2, 1.4, .4, 1); }
-            button:enabled:active {
-               transform: scale(.98);
-               transition: transform .09s ease-out;
+            .save-panel, .photo-wrap {
+               transition: grid-template-rows .32s var(--panel-ease), opacity .22s ease, visibility 0s;
             }
-            @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-               details.description::details-content {
-                  interpolate-size: allow-keywords;
-                  height: 0;
-                  overflow: clip;
-                  transition: height .34s cubic-bezier(.32, 0, .2, 1), content-visibility .34s allow-discrete;
-               }
-               details.description[open]::details-content { height: auto; }
+            .save-panel[inert], .photo-wrap[inert] { transition-delay:0s, 0s, .32s; }
+            .img-modal { transition:opacity .22s ease, visibility 0s .22s; }
+            .img-modal.is-open { transition-delay:0s; }
+            .img-modal img { transition:transform .28s var(--ease-out); }
+            .img-modal:not(.is-open) img { transform:scale(.95); }
+            button, .design-thumb {
+               transition:transform .26s cubic-bezier(.2, 1.2, .35, 1), opacity .16s ease, background-color .16s ease;
+            }
+            button:enabled:active, .design-thumb:active {
+               transform:scale(.982);
+               transition-duration:.08s, .16s, .16s;
+            }
+            .description > summary::after { transition:transform .24s var(--ease-out); }
+            .similar-hint, .save-msg:not(:empty), .bulk-status:not(:empty), .install-btn {
+               animation:pageFadeIn .22s var(--ease-out);
             }
          }
          @keyframes pageFadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
@@ -209,16 +213,17 @@
              content:""; display:inline-block; width:6px; height:6px; margin:0 0 3px 8px;
              border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg);
           }
-          .description[open] > summary::after { transform:rotate(225deg); margin-bottom:0; }
+          .description[open]:not(.is-closing) > summary::after { transform:translateY(3px) rotate(225deg); }
           .description textarea { display:block; margin-top:8px; font-family:inherit; resize:vertical; }
           .description small { display:block; text-align:right; margin-top:4px; color:#555; }
           .description p { margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
           .similar-hint { font-size:13px; color:#555; margin:-4px 0 8px; }
-          .photo-preview { max-width:120px; max-height:120px; border-radius:6px; border:1px solid #ccc; margin-top:6px; display:none; object-fit:cover; }
+          .photo-preview { max-width:120px; max-height:120px; border-radius:6px; border:1px solid #ccc; margin-top:6px; display:block; object-fit:cover; }
           .btn-primary { width:100%; padding:11px; background:#333; color:#fff; border:0; border-radius:6px; font-size:16px; font-weight:bold; cursor:pointer; margin-top:8px; min-height:44px; }
           .btn-primary:disabled { background:#9e9e9e; cursor:not-allowed; }
-          .photo-wrap { position:relative; display:block; width:fit-content; } .btn-remove-photo { display:none; position:absolute; top:4px; left:4px; width:26px; height:26px; padding:0; border:none; border-radius:50%; background:rgba(0,0,0,0.7); color:#fff; font-size:14px; line-height:26px; text-align:center; cursor:pointer; }
-          .photo-preview[style*="block"] + .btn-remove-photo { display:block; }
+          .photo-wrap { width:fit-content; }
+          .photo-content { position:relative; }
+          .btn-remove-photo { position:absolute; top:4px; left:4px; width:26px; height:26px; padding:0; border:none; border-radius:50%; background:rgba(0,0,0,0.7); color:#fff; font-size:14px; line-height:26px; text-align:center; cursor:pointer; }
           .save-msg { margin-top:8px; font-size:14px; font-weight:bold; color:#333; }
          #savedDesignsPage .filter-bar { display:grid; grid-template-columns:minmax(140px,2fr) minmax(100px,1fr) minmax(135px,1.2fr); align-items:center; gap:6px; margin-bottom:8px; background:#f9f9f9; padding:8px; border-radius:8px; border:1px solid #ddd; }
          #savedDesignsPage .filter-bar select { min-width:0; height:36px; min-height:36px; line-height:1.2; font-size:14px; padding:6px 26px 6px 7px; }
@@ -251,7 +256,8 @@
          #savedDesignsPage .btn-load, #savedDesignsPage .btn-delete { padding:8px; border-radius:5px; font-weight:bold; font-size:14px; cursor:pointer; min-height:40px; }
          #savedDesignsPage .btn-load { flex:2; background:#333; color:#fff; border:0; }
          #savedDesignsPage .btn-delete { flex:1; background:#fff; color:#222; border:1px solid #777; }
-         .img-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:2000; align-items:center; justify-content:center; padding:15px; }
+         .img-modal { display:flex; opacity:0; visibility:hidden; pointer-events:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:2000; align-items:center; justify-content:center; padding:15px; }
+         .img-modal.is-open { opacity:1; visibility:visible; pointer-events:auto; }
          .img-modal img { max-width:100%; max-height:90vh; border-radius:8px; }
          @media (max-width:480px) {
             .nav-tabs { gap:6px; } .nav-tab { padding:9px 6px; font-size:14px; }
@@ -283,7 +289,7 @@
       <label>Length: <input type="number" step="0.01" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" id="length"></label>
       <details id="materialCostDetails">
          <summary><strong>Material Cost Details</strong></summary>
-         <div id="materialCostBody">
+         <div class="details-body" id="materialCostBody">
          <div class="feeder-config">
             <div class="feeder-config-item">
                <div class="feeder-header">Feeder 1</div>
@@ -432,12 +438,18 @@
                   <label>Design Photo:
                      <input type="file" id="designPhotoInput" accept="image/*">
                   </label>
-                  <div class="photo-wrap"><img id="designPhotoPreview" class="photo-preview" alt="Preview">
-                  <button type="button" id="removePhotoBtn" class="btn-remove-photo" aria-label="Remove photo">✕</button></div>
+                  <div class="photo-wrap" inert>
+                     <div class="photo-content">
+                        <img id="designPhotoPreview" class="photo-preview" alt="Preview">
+                        <button type="button" id="removePhotoBtn" class="btn-remove-photo" aria-label="Remove photo">✕</button>
+                     </div>
+                  </div>
                   <details class="description" id="descriptionDetails">
                      <summary>Description:</summary>
-                     <textarea id="designDescriptionInput" aria-label="Design description" aria-describedby="descriptionCount" rows="3" maxlength="150"></textarea>
-                     <small id="descriptionCount">0 / 150</small>
+                     <div class="details-body">
+                        <textarea id="designDescriptionInput" aria-label="Design description" aria-describedby="descriptionCount" rows="3" maxlength="150"></textarea>
+                        <small id="descriptionCount">0 / 150</small>
+                     </div>
                   </details>
                   <button type="button" class="btn-primary" id="saveDesignBtn">Save Design & Costing</button>
                   <div class="save-msg" id="saveStatusMsg"></div>

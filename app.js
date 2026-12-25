@@ -215,9 +215,6 @@ function update() {
   const nextTotalText = `Total Cost: ₹${totalCost.toFixed(2)}`;
   if (totalCostEl.textContent !== nextTotalText) {
     totalCostEl.textContent = nextTotalText;
-    totalCostEl.classList.remove('updated');
-    void totalCostEl.offsetWidth;
-    totalCostEl.classList.add('updated');
   }
 
   const sellRate = parseFloat(document.getElementById('sellRate').value);
@@ -378,63 +375,110 @@ function compressImage(file, maxWidth = 800, quality = 0.75) {
 let currentCompressedPhoto = null;
 let allSavedDesignsCache = [];
 const selectedDesignIds = new Set();
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const easeOut = 'cubic-bezier(.22, .9, .28, 1)';
+const tabAnimations = new Set();
+let tabChange = 0;
 
-function switchTab(tabName) {
+function animateTabItems(items, startDelay = 0) {
+  if (reducedMotion.matches || !Element.prototype.animate) return;
+
+  // Keep the stagger short even when there are hundreds of saved designs.
+  const visible = [];
+  for (const item of items) {
+    const bounds = item.getBoundingClientRect();
+    if (bounds.top >= window.innerHeight) break;
+    if (bounds.height && bounds.bottom > 0 && item.tagName !== 'BR') visible.push(item);
+  }
+  const step = Math.min(48, 240 / Math.max(1, visible.length - 1));
+  visible.forEach((item, index) => {
+    const animation = item.animate(
+      [
+        { opacity: 0, transform: 'translateY(12px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ],
+      { duration: 380, delay: startDelay + index * step, easing: easeOut, fill: 'backwards' }
+    );
+    tabAnimations.add(animation);
+    animation.onfinish = () => tabAnimations.delete(animation);
+  });
+}
+
+async function switchTab(tabName) {
   const calcPage = document.getElementById('calculatorPage');
   const savedPage = document.getElementById('savedDesignsPage');
   const tabCalc = document.getElementById('tabCalc');
   const tabSaved = document.getElementById('tabSaved');
 
-  if (tabName === 'calc' && tabCalc.classList.contains('active')) return;
+  const showSaved = tabName === 'saved';
+  if ((showSaved ? tabSaved : tabCalc).classList.contains('active')) return;
 
-  if (tabName === 'saved') {
-    calcPage.style.display = 'none';
-    savedPage.style.display = 'block';
-    savedPage.classList.remove('page-animate');
-    void savedPage.offsetWidth;
-    savedPage.classList.add('page-animate');
-    tabCalc.classList.remove('active');
-    tabSaved.classList.add('active');
-    setStoredValue('activeTab', 'saved');
-    refreshSavedDesigns();
+  const change = ++tabChange;
+  tabAnimations.forEach(animation => animation.cancel());
+  tabAnimations.clear();
+  calcPage.style.display = showSaved ? 'none' : 'block';
+  savedPage.style.display = showSaved ? 'block' : 'none';
+  tabCalc.classList.toggle('active', !showSaved);
+  tabSaved.classList.toggle('active', showSaved);
+  setStoredValue('activeTab', tabName);
+  window.scrollTo(0, 0);
+
+  if (!showSaved) {
+    animateTabItems(calcPage.children);
+    return;
+  }
+
+  const list = document.getElementById('savedDesignsList');
+  list.replaceChildren();
+  animateTabItems(savedPage.querySelectorAll('.filter-bar, .bulk-actions'));
+  await updateSavedBadge();
+  if (change !== tabChange) return;
+  renderFilteredDesigns();
+  animateTabItems(list.children, 96);
+}
+
+const photoPreview = document.getElementById('designPhotoPreview');
+const photoWrap = photoPreview.closest('.photo-wrap');
+
+// Wait for the image's natural dimensions before expanding the preview.
+photoPreview.addEventListener('load', () => {
+  if (currentCompressedPhoto) photoWrap.removeAttribute('inert');
+});
+photoWrap.addEventListener('transitionend', (event) => {
+  if (event.target === photoWrap && event.propertyName === 'grid-template-rows' && !currentCompressedPhoto) {
+    photoPreview.removeAttribute('src');
+  }
+});
+
+function setPreview(photo) {
+  currentCompressedPhoto = photo;
+  if (photo) {
+    photoPreview.src = photo;
+    if (photoPreview.naturalWidth) photoWrap.removeAttribute('inert');
   } else {
-    calcPage.style.display = 'block';
-    calcPage.classList.remove('page-animate');
-    void calcPage.offsetWidth;
-    calcPage.classList.add('page-animate');
-    savedPage.style.display = 'none';
-    tabCalc.classList.add('active');
-    tabSaved.classList.remove('active');
-    setStoredValue('activeTab', 'calc');
+    photoWrap.setAttribute('inert', '');
+    if (reducedMotion.matches) photoPreview.removeAttribute('src');
   }
 }
 
 document.getElementById('designPhotoInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
-  const preview = document.getElementById('designPhotoPreview');
   const statusMsg = document.getElementById('saveStatusMsg');
   if (!file) {
-    currentCompressedPhoto = null;
-    preview.style.display = 'none';
+    setPreview(null);
     return;
   }
   if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) {
-    currentCompressedPhoto = null;
+    setPreview(null);
     e.target.value = '';
-    preview.removeAttribute('src');
-    preview.style.display = 'none';
     statusMsg.style.color = '#333';
     statusMsg.textContent = 'Choose an image smaller than 10 MB.';
     return;
   }
   statusMsg.textContent = '';
-  currentCompressedPhoto = await compressImage(file); photoRemoved = false;
-  if (currentCompressedPhoto) {
-    preview.src = currentCompressedPhoto;
-    preview.style.display = 'block';
-  } else {
-    preview.removeAttribute('src');
-    preview.style.display = 'none';
+  setPreview(await compressImage(file));
+  photoRemoved = false;
+  if (!currentCompressedPhoto) {
     statusMsg.style.color = '#333';
     statusMsg.textContent = 'Could not read that photo. Try another image.';
   }
@@ -510,7 +554,7 @@ saveToggle.addEventListener('click', () => {
   if (!latestCalculation) return;
   const opening = saveBox.hasAttribute('inert');
   setSaveBoxOpen(opening);
-  if (opening) document.getElementById('designNameInput').focus();
+  if (opening) document.getElementById('designNameInput').focus({ preventScroll: !reducedMotion.matches });
 });
 
 saveBox.addEventListener('transitionend', (event) => {
@@ -528,7 +572,8 @@ function updateDescriptionCount() {
 function resetDescription(value = '') {
   descriptionInput.value = value;
   descriptionEdited = false;
-  document.getElementById('descriptionDetails').open = false;
+  const description = document.getElementById('descriptionDetails');
+  if (description.open) setDetailsOpen(description, false);
   updateDescriptionCount();
 }
 
@@ -580,12 +625,9 @@ document.getElementById('saveDesignBtn').addEventListener('click', async () => {
     nameInput.value = '';
     resetDescription();
     document.getElementById('designPhotoInput').value = '';
-    const preview = document.getElementById('designPhotoPreview');
-    preview.style.display = 'none';
-    preview.src = '';
+    setPreview(null);
     hintBox.style.display = 'none';
     hintBox.innerHTML = '';
-    currentCompressedPhoto = null;
     setSaveBoxOpen(false);
 
     statusMsg.style.color = '#333';
@@ -613,7 +655,38 @@ async function updateSavedBadge() {
 
 async function refreshSavedDesigns() {
   await updateSavedBadge();
+  updateDesignGrid();
+}
+
+// Measure only on-screen cards, and finish reading layout before starting any motion.
+function visibleCards(list) {
+  const cards = new Map();
+  for (const card of list.children) {
+    const rect = card.getBoundingClientRect();
+    if (rect.top >= window.innerHeight) break;
+    if (rect.bottom > 0) cards.set(card.dataset.designId, { card, rect });
+  }
+  return cards;
+}
+
+function updateDesignGrid() {
+  const list = document.getElementById('savedDesignsList');
+  if (reducedMotion.matches || !list.animate) return renderFilteredDesigns();
+
+  const before = visibleCards(list);
   renderFilteredDesigns();
+  visibleCards(list).forEach(({ card, rect }, id) => {
+    const previous = before.get(id)?.rect;
+    const dx = previous ? previous.left - rect.left : 0;
+    const dy = previous ? previous.top - rect.top : 8;
+    if (!dx && !dy) return;
+    // Fade in distant matches instead of sliding them across the entire screen.
+    const nearby = previous && Math.abs(dx) <= rect.width + 16 && Math.abs(dy) <= rect.height + 16;
+    card.animate([
+      nearby ? { transform: `translate(${dx}px, ${dy}px)` } : { opacity: .35, transform: 'translateY(8px)' },
+      { opacity: 1, transform: 'translate(0, 0)' }
+    ], { duration: 240, easing: easeOut });
+  });
 }
 
 function updateSelectionControls(visibleDesigns = []) {
@@ -688,7 +761,7 @@ function renderFilteredDesigns() {
       : `<div class="design-no-photo">No Photo</div>`;
 
     return `
-      <div class="design-card">
+      <div class="design-card" data-design-id="${item.id}">
         <div class="design-card-header">
           <label class="design-select-label" aria-label="Select design">
             <input type="checkbox" class="design-select" data-design-id="${item.id}" ${selectedDesignIds.has(item.id) ? 'checked' : ''}>
@@ -703,7 +776,7 @@ function renderFilteredDesigns() {
 
         <details class="design-details">
           <summary>Costing Details</summary>
-          <div class="costing-body">
+          <div class="details-body costing-body">
           <ul class="detail-list">
             <li><strong>Fabric Cut:</strong> ${item.cutMeters} m (${item.cutInches} in)</li>
             <li><strong>Warp:</strong> ${item.warpDenier}D | Tar: ${item.warpTar} | Rate: ₹${item.warpRate} → <strong>₹${item.warpCost}</strong></li>
@@ -728,7 +801,7 @@ function renderFilteredDesigns() {
           ${item.description ? `
             <details class="description">
               <summary>Description</summary>
-              <p>${escapeHTML(item.description)}</p>
+              <div class="details-body"><p>${escapeHTML(item.description)}</p></div>
             </details>` : ''}
           </div>
         </details>
@@ -742,17 +815,20 @@ function renderFilteredDesigns() {
   }).join('');
 }
 
+const imageModal = document.getElementById('imgModal');
+
 function openFullImage(src) {
   document.getElementById('imgModalSrc').src = src;
-  document.getElementById('imgModal').style.display = 'flex';
+  imageModal.classList.add('is-open');
 }
 
-document.getElementById('imgModal').addEventListener('click', (e) => {
-  e.currentTarget.style.display = 'none';
-});
+function closeFullImage() {
+  imageModal.classList.remove('is-open');
+}
 
+imageModal.addEventListener('click', closeFullImage);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') document.getElementById('imgModal').style.display = 'none';
+  if (e.key === 'Escape') closeFullImage();
 });
 
 async function loadSavedDesign(id) {
@@ -783,16 +859,7 @@ async function loadSavedDesign(id) {
   document.getElementById('designNameInput').value = item.designName || ''; photoRemoved = false;
   resetDescription(item.description || '');
   document.getElementById('designPhotoInput').value = '';
-  const preview = document.getElementById('designPhotoPreview');
-  if (item.photo) {
-    currentCompressedPhoto = item.photo;
-    preview.src = item.photo;
-    preview.style.display = 'block';
-  } else {
-    currentCompressedPhoto = null;
-    preview.src = '';
-    preview.style.display = 'none';
-  }
+  setPreview(item.photo || null);
   const hintBox = document.getElementById('similarDesignsHint');
   if (hintBox) hintBox.style.display = 'none';
   setSaveBoxOpen(true);
@@ -809,13 +876,15 @@ async function removeSavedDesign(id) {
 }
 
 document.getElementById('selectAllDesigns').addEventListener('change', (e) => {
-  const visibleIds = Array.from(document.querySelectorAll('#savedDesignsList .design-select'))
-    .map((checkbox) => Number(checkbox.dataset.designId));
-  visibleIds.forEach((id) => {
-    if (e.target.checked) selectedDesignIds.add(id);
+  const visibleIds = new Set();
+  document.querySelectorAll('#savedDesignsList .design-select').forEach((checkbox) => {
+    const id = Number(checkbox.dataset.designId);
+    visibleIds.add(id);
+    checkbox.checked = e.target.checked;
+    if (checkbox.checked) selectedDesignIds.add(id);
     else selectedDesignIds.delete(id);
   });
-  renderFilteredDesigns();
+  updateSelectionControls(allSavedDesignsCache.filter(item => visibleIds.has(item.id)));
 });
 
 document.getElementById('savedDesignsList').addEventListener('change', (e) => {
@@ -843,47 +912,51 @@ document.getElementById('deleteSelectedDesignsBtn').addEventListener('click', as
     await refreshSavedDesigns();
   } catch (err) {
     status.textContent = 'Could not delete the selected designs. Please try again.';
+    renderFilteredDesigns();
   } finally {
     button.textContent = 'Delete Selected';
-    renderFilteredDesigns();
   }
 });
 
 // Search & Filter Event Listeners
-document.getElementById('searchDesignInput').addEventListener('input', renderFilteredDesigns);
-document.getElementById('filterPannoSelect').addEventListener('change', renderFilteredDesigns);
-document.getElementById('sortDesignSelect').addEventListener('change', renderFilteredDesigns);
+document.getElementById('searchDesignInput').addEventListener('input', updateDesignGrid);
+document.getElementById('filterPannoSelect').addEventListener('change', updateDesignGrid);
+document.getElementById('sortDesignSelect').addEventListener('change', updateDesignGrid);
 
 // Keep each disclosure open while its content is animating, including on Safari.
 const detailsAnimations = new WeakMap();
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-function setCostDetailsOpen(details, open) {
+function setDetailsOpen(details, open) {
   const running = detailsAnimations.get(details);
   if (running) {
     if (running.open !== open) {
       running.open = open;
+      details.classList.toggle('is-closing', !open);
       running.animation.reverse();
     }
     return;
   }
 
-  const body = details.querySelector('#materialCostBody, .costing-body');
+  const body = details.querySelector(':scope > .details-body');
   if (!body?.animate || reducedMotion.matches) {
     details.open = open;
     return;
   }
 
   details.open = true;
+  details.classList.add('is-animating');
+  details.classList.toggle('is-closing', !open);
   const fullHeight = body.getBoundingClientRect().height + 'px';
   const animation = body.animate(
     { height: open ? ['0px', fullHeight] : [fullHeight, '0px'] },
-    { duration: 340, easing: 'cubic-bezier(.32, 0, .2, 1)', fill: 'both' }
+    { duration: details.classList.contains('description') ? 260 : 340,
+      easing: 'cubic-bezier(.3, .04, .2, 1)', fill: 'both' }
   );
   const state = { open, animation };
   detailsAnimations.set(details, state);
   animation.onfinish = () => {
     details.open = state.open;
+    details.classList.remove('is-animating', 'is-closing');
     animation.cancel();
     detailsAnimations.delete(details);
   };
@@ -891,17 +964,17 @@ function setCostDetailsOpen(details, open) {
 
 // Delegate clicks so newly saved, filtered and sorted cards work the same way.
 document.addEventListener('click', (event) => {
-  const summary = event.target.closest('#materialCostDetails > summary, .design-details > summary');
+  const summary = event.target.closest('#materialCostDetails > summary, .design-details > summary, .description > summary');
   if (!summary) return;
   event.preventDefault();
   const details = summary.parentElement;
   const opening = !(detailsAnimations.get(details)?.open ?? details.open);
   if (opening && details.classList.contains('design-details')) {
     document.querySelectorAll('#savedDesignsList .design-details[open]').forEach((other) => {
-      if (other !== details) setCostDetailsOpen(other, false);
+      if (other !== details) setDetailsOpen(other, false);
     });
   }
-  setCostDetailsOpen(details, opening);
+  setDetailsOpen(details, opening);
 });
 
 // Initialize on DOM load
@@ -1015,12 +1088,9 @@ document.addEventListener('keydown', (e) => {
 let photoRemoved = false;
 
 document.getElementById('removePhotoBtn').addEventListener('click', () => {
-  currentCompressedPhoto = null;
+  setPreview(null);
   photoRemoved = true;
   document.getElementById('designPhotoInput').value = '';
-  const preview = document.getElementById('designPhotoPreview');
-  preview.removeAttribute('src');
-  preview.style.display = 'none';
   document.getElementById('saveStatusMsg').textContent = '';
 });
 
