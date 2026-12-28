@@ -1,7 +1,8 @@
 {
   "name": "Fabric Cost Calculator",
   "short_name": "FabricCalc",
-  "start_url": ".",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#222222",

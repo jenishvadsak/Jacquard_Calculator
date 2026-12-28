@@ -1,22 +1,16 @@
-// Register Service Worker
+// Begin preparing the offline copy as soon as the calculator script runs.
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js')
-      .then(() => {
-        console.log('ServiceWorker registration successful');
-      })
-      .catch((err) => {
-        console.log('ServiceWorker registration failed: ', err);
-      });
-  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .catch(err => console.warn('Offline setup failed:', err));
 }
 
 // PWA Install Prompt Handling
 let deferredPrompt;
 const installBtn = document.getElementById('installBtn');
 
-window.addEventListener('beforeinstallprompt', (e) => {
+window.addEventListener('beforeinstallprompt', async (e) => {
   e.preventDefault();
+  if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
   deferredPrompt = e;
   installBtn.style.display = 'block';
 });
@@ -1019,7 +1013,7 @@ document.addEventListener('keydown', (e) => {
 // ==========================================
 (function () {
   const CHECK_EVERY_MS = 1 * 60 * 1000;
-  let loadedVersion = null;
+  let loadedVersion = getStoredValue('appVersion');
   let lockBox = null;
 
   function lockApp(message) {
@@ -1046,7 +1040,24 @@ document.addEventListener('keydown', (e) => {
     return !saveOpen && !typedName && !descriptionInput.value.trim() && !currentCompressedPhoto && selectedDesignIds.size === 0;
   }
 
+  function refreshOfflineCopy() {
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker) return Promise.resolve(true);
+    return new Promise(resolve => {
+      const channel = new MessageChannel();
+      const finish = ok => {
+        clearTimeout(timeout);
+        channel.port1.close();
+        resolve(ok);
+      };
+      const timeout = setTimeout(() => finish(false), 15000);
+      channel.port1.onmessage = event => finish(event.data === true);
+      worker.postMessage('refresh-calculator', [channel.port2]);
+    });
+  }
+
   async function checkStatus() {
+    if (navigator.onLine === false) return;
     try {
       const res = await fetch('status.json', { cache: 'no-store' });
       if (!res.ok) return;
@@ -1056,15 +1067,16 @@ document.addEventListener('keydown', (e) => {
       unlockApp();
 
       const version = String(status.version);
-      if (loadedVersion === null) { loadedVersion = version; return; }
+      if (loadedVersion === null) {
+        loadedVersion = version;
+        setStoredValue('appVersion', version);
+        return;
+      }
 
       if (version !== loadedVersion && isSafeToReload()) {
-        try {
-          await Promise.all([
-            fetch('index.html', { cache: 'reload' }),
-            fetch('app.js', { cache: 'reload' })
-          ]);
-        } catch (err) { /* reload anyway */ }
+        if (!await refreshOfflineCopy() || !isSafeToReload()) return;
+        loadedVersion = version;
+        setStoredValue('appVersion', version);
         location.reload();
       }
     } catch (err) {
@@ -1076,6 +1088,7 @@ document.addEventListener('keydown', (e) => {
   if (savedLock) lockApp(savedLock);
 
   checkStatus();
+  window.addEventListener('online', checkStatus);
   setInterval(checkStatus, CHECK_EVERY_MS);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkStatus();
